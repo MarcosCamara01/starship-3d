@@ -12,7 +12,7 @@ const states = {
 };
 const browser = await chromium.launch({ args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-await page.goto("http://localhost:5191/");
+await page.goto(process.env.URL ?? "http://localhost:5191/");
 await page.waitForFunction(() => window.__archive, null, { timeout: 15_000 });
 const gpu = await page.evaluate(() => {
   const gl = window.__archive.viewer.renderer.getContext();

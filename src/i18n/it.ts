@@ -119,13 +119,15 @@ export const it: Messages = {
     fireOrCutOff: "Accendere o spegnere",
     previousOrNextPart: "Componente precedente o successivo",
 
-    about: "Informazioni sull’archivio",
+    backToSite: "Torna a marcoscamara.com",
+    about: "Informazioni sul modello",
     aboutIntro: (plates) =>
-      `Archivio tecnico interattivo di Starship. Ognuna delle ${plates} schede permette di vedere un componente in sezione, in esploso o in funzione.`,
+      `Modello 3D interattivo di Starship in sezione. Ognuna delle ${plates} schede permette di vedere un componente in sezione, in esploso o in funzione.`,
     aboutSources:
       "Il Raptor 3 e i dettagli della separazione a caldo seguono il Block 3 dove mancano dati pubblici sul Block 2. I valori indicati con «st.» sono stime.",
+    aboutAuthor: "Progetto e sviluppo",
     aboutLegal: "Progetto indipendente. Non affiliato a SpaceX.",
-    pageDescription: "Archivio tecnico interattivo del veicolo completo Starship Block 2 di SpaceX.",
+    pageDescription: "Modello 3D interattivo in sezione del veicolo completo Starship Block 2 di SpaceX.",
     model: "Modello 3D interattivo di Starship",
   },
 
@@ -331,7 +333,7 @@ export const it: Messages = {
       specs: [
         ["Quantità", "2"],
         ["Azionamento", "Elettrico"],
-        ["Corsa in questo archivio", "Da 0 a 90°"],
+        ["Corsa in questo modello", "Da 0 a 90°"],
         ["Modifica sul Block 2", "Più piccoli, più sottovento"],
         ["Faccia sopravvento", "Piastrelle ceramiche"],
       ],
@@ -346,7 +348,7 @@ export const it: Messages = {
       specs: [
         ["Quantità", "2"],
         ["Azionamento", "Elettrico"],
-        ["Corsa in questo archivio", "Da 0 a 90°"],
+        ["Corsa in questo modello", "Da 0 a 90°"],
         ["Struttura", "Acciaio inossidabile saldato"],
         ["Faccia sopravvento", "Piastrelle ceramiche"],
       ],
@@ -362,7 +364,7 @@ export const it: Messages = {
         ["Alimentazione", "Batterie di bordo"],
         ["Tipo di motore", "Elettrico, ridondante"],
         ["Riduzione", "A più stadi (st.)"],
-        ["Corsa in questo archivio", "Da 0 a 90°"],
+        ["Corsa in questo modello", "Da 0 a 90°"],
         ["Coppia", "Non pubblicata"],
       ],
     },
@@ -433,7 +435,7 @@ export const it: Messages = {
       summary: "Tre motori orientabili per il livello del mare dentro un anello di tre motori fissi da vuoto.",
       body: [
         "Tutti e sei i motori sono accesi durante la salita in orbita. Quelli da vuoto sono più efficienti sopra l’atmosfera. Quelli centrali guidano la nave ed eseguono l’accensione di atterraggio.",
-        "Il Block 2 ha volato con il Raptor 2. Questo archivio mostra il Raptor 3, che raffredda da sé il proprio esterno e non richiede uno scudo termico separato.",
+        "Il Block 2 ha volato con il Raptor 2. Questo modello mostra il Raptor 3, che raffredda da sé il proprio esterno e non richiede uno scudo termico separato.",
       ],
       specs: [
         ["Motori", "3 per livello del mare, 3 da vuoto"],
@@ -486,7 +488,7 @@ export const it: Messages = {
         ["Quantità", "4"],
         ["Materiale", "Acciaio saldato"],
         ["Azionamento", "Elettrico"],
-        ["Rotazione in questo archivio", "±25°"],
+        ["Rotazione in questo modello", "±25°"],
         ["Massa", "Circa 3 t ciascuna (st.)"],
         ["Block 3", "3 alette più grandi"],
       ],
@@ -640,7 +642,7 @@ export const it: Messages = {
         ["Attuatori per motore", "2"],
         ["Azionamento", "Elettrico"],
         ["Escursione sul veicolo", "Fino a 15° (st.)"],
-        ["Escursione in questo archivio", "±8°"],
+        ["Escursione in questo modello", "±8°"],
         ["Motori orientabili", "13 sul booster, 3 sulla nave"],
       ],
     },

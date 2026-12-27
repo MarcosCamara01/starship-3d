@@ -270,13 +270,15 @@ export const en = {
     fireOrCutOff: "Fire or cut off",
     previousOrNextPart: "Previous or next part",
 
-    about: "About this archive",
+    backToSite: "Back to marcoscamara.com",
+    about: "About this model",
     aboutIntro: (plates: number) =>
-      `An interactive technical archive of Starship. Open any of its ${plates} plates to section a part, take it apart or run it.`,
+      `An interactive 3D cutaway of Starship. Open any of its ${plates} plates to section a part, take it apart or run it.`,
     aboutSources:
       "Raptor 3 and the hot-stage details follow Block 3 where Block 2 data is not public. Values marked “est.” are estimates.",
+    aboutAuthor: "Designed and built by",
     aboutLegal: "Independent project. Not affiliated with SpaceX.",
-    pageDescription: "Interactive technical archive of the SpaceX Starship Block 2 full stack.",
+    pageDescription: "Interactive 3D cutaway of the SpaceX Starship Block 2 full stack.",
     /** Accessible name of the 3D canvas. */
     model: "Interactive 3D model of Starship",
   },
@@ -340,7 +342,7 @@ export const en = {
       specs: [
         ["Quantity", "2"],
         ["Drive", "Electric"],
-        ["Travel in this archive", "0 to 90°"],
+        ["Travel in this model", "0 to 90°"],
         ["Change on Block 2", "Smaller, moved leeward"],
         ["Windward face", "Ceramic tiles"],
       ],
@@ -355,7 +357,7 @@ export const en = {
       specs: [
         ["Quantity", "2"],
         ["Drive", "Electric"],
-        ["Travel in this archive", "0 to 90°"],
+        ["Travel in this model", "0 to 90°"],
         ["Structure", "Welded stainless steel"],
         ["Windward face", "Ceramic tiles"],
       ],
@@ -371,7 +373,7 @@ export const en = {
         ["Power source", "Onboard batteries"],
         ["Motor type", "Electric, redundant"],
         ["Reduction", "Multi-stage (est.)"],
-        ["Travel in this archive", "0 to 90°"],
+        ["Travel in this model", "0 to 90°"],
         ["Torque", "Not published"],
       ],
     },
@@ -442,7 +444,7 @@ export const en = {
       summary: "Three gimbaled sea-level engines inside a ring of three fixed vacuum engines.",
       body: [
         "All six engines burn on the way to orbit. The vacuum engines are more efficient above the atmosphere. The center engines steer the ship and perform the landing burn.",
-        "Block 2 flew with Raptor 2. This archive shows Raptor 3, which cools its own exterior and needs no separate heat shield.",
+        "Block 2 flew with Raptor 2. This model shows Raptor 3, which cools its own exterior and needs no separate heat shield.",
       ],
       specs: [
         ["Engines", "3 sea level, 3 vacuum"],
@@ -495,7 +497,7 @@ export const en = {
         ["Quantity", "4"],
         ["Material", "Welded steel"],
         ["Drive", "Electric"],
-        ["Steer in this archive", "±25°"],
+        ["Steer in this model", "±25°"],
         ["Mass", "About 3 t each (est.)"],
         ["Block 3", "3 larger fins"],
       ],
@@ -649,7 +651,7 @@ export const en = {
         ["Actuators per engine", "2"],
         ["Drive", "Electric"],
         ["Range on the vehicle", "Up to 15° (est.)"],
-        ["Range in this archive", "±8°"],
+        ["Range in this model", "±8°"],
         ["Gimbaled engines", "13 booster, 3 ship"],
       ],
     },

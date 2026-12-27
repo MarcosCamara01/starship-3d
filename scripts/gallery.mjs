@@ -62,7 +62,7 @@ async function lane(kind, names) {
   const page = await browser.newPage(VIEWPORTS[kind]);
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && problems.add(`${kind}: ${m.text()}`));
   page.on("pageerror", (e) => problems.add(`${kind}: ${e.message}`));
-  await page.goto("http://localhost:5191/");
+  await page.goto(process.env.URL ?? "http://localhost:5191/");
   await page.waitForFunction(() => window.__archive, null, { timeout: 20_000 });
   const initial = await page.evaluate((locale) => {
     window.__archive.store.setState({ locale });
