@@ -1,0 +1,153 @@
+import {
+  BackSide,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  PMREMGenerator,
+  Scene,
+  ShadowMaterial,
+  SphereGeometry,
+  SRGBColorSpace,
+  type Box3,
+  type Texture,
+  type WebGLRenderer,
+} from "three";
+
+/**
+ * A photographer's cyclorama as an image-based light: warm white surround, tall strip softboxes for long
+ * highlights on cylinders, and black flags so polished steel has something dark to reflect.
+ */
+export function studioEnvironment(renderer: WebGLRenderer): Texture {
+  const room = new Scene();
+  const panel = (w: number, h: number, level: number, tint: string, azimuth: number, y: number, distance = 9) => {
+    const m = new Mesh(new BoxGeometry(w, h, 0.05), new MeshBasicMaterial({ color: new Color(tint).multiplyScalar(level) }));
+    m.position.set(Math.sin(azimuth) * distance, y, Math.cos(azimuth) * distance);
+    m.lookAt(0, y * 0.4, 0);
+    room.add(m);
+  };
+  const dome = new Mesh(new SphereGeometry(20, 48, 32), new MeshBasicMaterial({ side: BackSide, vertexColors: false }));
+  dome.material.map = gradient([
+    [0, "#ffffff"],
+    [0.42, "#dcdad6"],
+    [0.52, "#a9a7a3"],
+    [0.62, "#8d8a86"],
+    [1, "#c9c6c0"],
+  ]);
+  room.add(dome);
+  const deg = Math.PI / 180;
+  panel(3.2, 15, 9, "#fffaf2", 118 * deg, 2);
+  panel(1.4, 15, 6.5, "#f4f7ff", 20 * deg, 2);
+  panel(2.2, 13, 5, "#fff6ea", 205 * deg, 2);
+  panel(1.1, 14, 5, "#ffffff", 290 * deg, 1);
+  panel(3.4, 16, 0.045, "#ffffff", 72 * deg, 0);
+  panel(2.6, 16, 0.05, "#ffffff", 160 * deg, 0);
+  panel(2.8, 16, 0.045, "#ffffff", 250 * deg, 0);
+  panel(2.4, 16, 0.06, "#ffffff", 335 * deg, 0);
+  const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(4) }));
+  top.position.y = 10;
+  top.rotation.x = Math.PI / 2;
+  room.add(top);
+
+  const pmrem = new PMREMGenerator(renderer);
+  const target = pmrem.fromScene(room, 0.012, 0.1, 60);
+  pmrem.dispose();
+  room.traverse((o) => {
+    if (o instanceof Mesh) o.geometry.dispose();
+  });
+  return target.texture;
+}
+
+function gradient(stops: readonly (readonly [number, string])[]): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 4;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    for (const [at, colour] of stops) g.addColorStop(at, colour);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 256);
+  }
+  const t = new CanvasTexture(canvas);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+function contactBlob(): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, "rgba(38,32,26,0.62)");
+    g.addColorStop(0.3, "rgba(38,32,26,0.42)");
+    g.addColorStop(0.55, "rgba(38,32,26,0.16)");
+    g.addColorStop(0.8, "rgba(38,32,26,0.04)");
+    g.addColorStop(1, "rgba(38,32,26,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const t = new CanvasTexture(canvas);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** Key light, fill and the floor. Rescaled to whatever is on stage, from a 0.6 m tile to a 123 m stack. */
+export class StudioFloor {
+  readonly group = new Group();
+  readonly key = new DirectionalLight("#fff6ea", 2.1);
+  private readonly shadowPlane: Mesh<PlaneGeometry, ShadowMaterial>;
+  private readonly blob: Mesh<PlaneGeometry, MeshBasicMaterial>;
+
+  constructor(shadowSize: number) {
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(shadowSize, shadowSize);
+    this.key.shadow.radius = 5;
+    this.key.shadow.intensity = 0.8;
+    const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.shadowPlane = new Mesh(plane, new ShadowMaterial({ color: "#2a231c", opacity: 0.2 }));
+    this.shadowPlane.receiveShadow = true;
+    this.blob = new Mesh(plane, new MeshBasicMaterial({ map: contactBlob(), transparent: true, depthWrite: false }));
+    this.blob.renderOrder = -1;
+    this.shadowPlane.renderOrder = -2;
+    this.group.add(new HemisphereLight("#ffffff", "#d8d2c8", 0.35), this.key, this.key.target, this.shadowPlane, this.blob);
+  }
+
+  fit(bounds: Box3): void {
+    const cx = (bounds.min.x + bounds.max.x) / 2;
+    const cz = (bounds.min.z + bounds.max.z) / 2;
+    const w = bounds.max.x - bounds.min.x;
+    const d = bounds.max.z - bounds.min.z;
+    const h = bounds.max.y - bounds.min.y;
+    const reach = Math.hypot(w, d, h) / 2;
+    const floor = bounds.min.y - h * 0.002;
+    this.shadowPlane.position.set(cx, floor, cz);
+    this.shadowPlane.scale.setScalar(reach * 8);
+    this.blob.position.set(cx, floor + reach * 0.0008, cz);
+    this.blob.scale.set(w * 1.75 + reach * 0.05, 1, d * 1.75 + reach * 0.05);
+    const cy = (bounds.min.y + bounds.max.y) / 2;
+    this.key.target.position.set(cx, cy, cz);
+    this.key.position.set(cx + reach * 1.1, cy + reach * 1.9, cz + reach * 0.55);
+    const cam = this.key.shadow.camera;
+    cam.left = cam.bottom = -reach * 1.08;
+    cam.right = cam.top = reach * 1.08;
+    cam.near = reach * 0.4;
+    cam.far = reach * 4.2;
+    cam.updateProjectionMatrix();
+    this.key.shadow.normalBias = reach * 0.0022;
+    this.key.shadow.bias = -0.0002;
+  }
+
+  /** The floor clears away under a firing engine, so the plume never appears to hit paper. */
+  fade(amount: number): void {
+    this.blob.material.opacity = amount;
+    this.shadowPlane.material.opacity = 0.2 * amount;
+    this.blob.visible = this.shadowPlane.visible = amount > 0.01;
+  }
+}
