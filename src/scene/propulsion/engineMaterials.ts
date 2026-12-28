@@ -22,22 +22,22 @@ function create(m: Materials) {
   const turned = { normalMap: brushed.normal, roughnessMap: brushed.roughness };
   return {
     /** Printed and hot-pressed powerhead casings: satin silver grey. */
-    casing: metal("#b3b1ac", 0.66, { roughnessMap: cast.roughness, normalMap: cast.normal }),
+    casing: metal("#b3b1ac", 0.76, { roughnessMap: cast.roughness, normalMap: cast.normal }),
     /** Nozzle and chamber jackets, one tone warmer than the powerhead. */
-    jacket: metal("#999596", 0.72, turned),
+    jacket: metal("#999596", 0.86, turned),
     /** Hot-gas wetted walls. */
     hotWall: metal("#666476", 0.92, { roughnessMap: cast.roughness, normalMap: cast.normal }),
     /** Small ground and polished parts, too small for a brushed texture to land at true scale. */
     ground: metal("#bdbbb6", 0.32),
     /** Methane rotors: titanium, a shade darker than the oxygen side. */
-    titanium: metal("#999ead", 0.68, turned),
+    titanium: metal("#999ead", 0.84, turned),
     /** Turbine blisks and stators. */
     blisk: metal("#827e88", 0.66, turned),
     /** Floor of a milled channel, where little light gets in. */
     channelFloor: metal("#8a5031", 0.62),
     hotCopper: calmCopper(m),
     /** Hot-gas side of the copper liners. */
-    linerWall: metal("#c4804f", 0.76, turned),
+    linerWall: metal("#c4804f", 0.85, turned),
     shadowGap: new MeshStandardMaterial({ color: "#17171a", roughness: 0.9 }),
   } satisfies Record<string, Material>;
 }

@@ -14,8 +14,8 @@ export function finishes(m: Materials) {
   skin.color.set("#8f8e8c");
   return {
     ...m,
-    machined: metal("#c6c4bf", 0.33, { normalMap: m.machined.normalMap }),
-    titanium: metal("#898e9c", 0.4, { normalMap: m.titanium.normalMap }),
+    machined: metal("#c6c4bf", 0.43, { normalMap: m.machined.normalMap }),
+    titanium: metal("#898e9c", 0.48, { normalMap: m.titanium.normalMap }),
     skin,
     sheet: metal("#8e8c88", 0.5),
     forged: metal("#77726b", 0.46),

@@ -180,7 +180,7 @@ export function createTps(m: Materials): Assembly {
   const glass = (["#141416", "#1c1c1e", "#262628"] as const).map((colour, i) => {
     const tinted = heated(m.blackGlaze, thermal, (i - 1) * 60);
     tinted.color = new Color(colour);
-    tinted.roughness = 0.4 + i * 0.067;
+    tinted.roughness = 0.54 + i * 0.055;
     tinted.normalMap = m.textures.cast.normal;
     tinted.normalScale.setScalar(0.18);
     return tinted;

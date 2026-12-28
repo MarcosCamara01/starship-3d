@@ -34,7 +34,7 @@ export function studioEnvironment(renderer: WebGLRenderer): WebGLRenderTarget {
       float strip(vec2 azimuth, float angle, float width) {
         float a = radians(angle);
         float d = distance(azimuth, vec2(sin(a), cos(a))) / width;
-        return 1.0 - smoothstep(0.12, 1.0, d);
+        return 1.0 - smoothstep(0.0, 1.0, d);
       }
       void main() {
         vec3 n = normalize(direction);
@@ -43,13 +43,13 @@ export function studioEnvironment(renderer: WebGLRenderer): WebGLRenderTarget {
         float flags = strip(az, 69., .43) + strip(az, 161., .38)
                     + strip(az, 248., .46) + strip(az, 338., .34);
         vec3 room = mix(vec3(.22, .245, .28), vec3(.79, .78, .76), smoothstep(.08, .86, -n.y));
-        room *= 1.0 - .98 * flags * wall;
+        room *= 1.0 - .78 * flags * wall;
         vec3 warm = vec3(1., .956, .89);
         vec3 cool = vec3(.81, .91, 1.);
-        room += wall * (warm * (7.2 * strip(az, 116., .32) + 3.8 * strip(az, 204., .26))
-                      + cool * (5.4 * strip(az, 19., .18) + 6. * strip(az, 295., .21)));
+        room += wall * (warm * (2.85 * strip(az, 116., .46) + 1.85 * strip(az, 204., .36))
+                      + cool * (2.15 * strip(az, 19., .27) + 2.4 * strip(az, 295., .32)));
         float ceiling = smoothstep(.46, .95, n.y) * (1. - smoothstep(.04, .52, abs(n.x)));
-        gl_FragColor = vec4(room + 2.8 * ceiling, 1.);
+        gl_FragColor = vec4(room + 1.75 * ceiling, 1.);
       }`,
   }));
   room.add(dome);
@@ -83,8 +83,8 @@ function contactBlob(): CanvasTexture {
 /** Fit the shadows and floor spill to subjects ranging from a tile to the full stack. */
 export class StudioFloor {
   readonly group = new Group();
-  readonly key = new DirectionalLight("#fff6ed", 1.85);
-  private readonly rim = new DirectionalLight("#d3e6ff", 1.15);
+  readonly key = new DirectionalLight("#fff6ed", 1.45);
+  private readonly rim = new DirectionalLight("#d3e6ff", 0.86);
   private readonly spill: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly shadowPlane: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly blob: Mesh<PlaneGeometry, MeshBasicMaterial>;

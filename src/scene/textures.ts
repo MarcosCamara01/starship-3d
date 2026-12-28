@@ -181,7 +181,7 @@ function steelMaps() {
     brushed(ctx, w, h, 9, 2600, 0.05, "x");
   });
   const roughness = paint(1024, 1024, STEEL_PERIOD, NoColorSpace, (ctx, w, h) => {
-    ctx.fillStyle = grey(83);
+    ctx.fillStyle = grey(116);
     ctx.fillRect(0, 0, w, h);
     for (const c of steelCourses(h, w, 11)) {
       ctx.fillStyle = grey(c.tone > 0.5 ? 150 : 40, 0.02 + Math.abs(c.tone - 0.5) * 0.2);
