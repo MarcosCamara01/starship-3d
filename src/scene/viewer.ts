@@ -14,6 +14,7 @@ import {
   type Object3D,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SECTION_SPAN, sectionLift, STAGING, stagingTravel } from "../dimensions";
 import { messagesFor } from "../i18n";
 import { Simulation } from "../simulation";
 import { useArchive, type ArchiveState } from "../store";
@@ -83,6 +84,9 @@ export class Viewer {
   private readonly materials = createMaterials();
   private readonly vehicle = createFullStack(this.materials);
   private readonly assemblies = new Map<AssemblyId, Assembly>();
+  private readonly environment: ReturnType<typeof studioEnvironment>;
+  private readonly exhaust = new PointLight("#b5caff", 0, 7);
+  private readonly ignition = new PointLight("#ffd6ae", 0, 7);
   private readonly floor: StudioFloor;
   private readonly labels: LabelLayer;
   private readonly hotspots: HotspotLayer;
@@ -115,14 +119,16 @@ export class Viewer {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.setAttribute("role", "img");
     container.append(this.renderer.domElement);
 
-    this.scene.environment = studioEnvironment(this.renderer);
+    this.environment = studioEnvironment(this.renderer);
+    this.scene.environment = this.environment.texture;
+    this.scene.add(this.exhaust, this.ignition);
     this.floor = new StudioFloor(small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
     this.cabinLights = [
@@ -190,6 +196,7 @@ export class Viewer {
     this.unsubscribe();
     this.resizer.disconnect();
     this.controls.dispose();
+    this.environment.dispose();
     this.renderer.dispose();
     this.container.replaceChildren();
   }
@@ -445,6 +452,34 @@ export class Viewer {
     this.camera.setViewOffset(width, height, this.offset.x, this.offset.y, width, height);
   }
 
+  private lightEngines(frame: SimFrame, inside: boolean): void {
+    const { stage, pose } = this.view;
+    const { power, stageSep, explode } = frame;
+    const together = Math.max(0, 1 - explode * 2.4);
+    let floorPower = 0;
+    this.exhaust.intensity = this.ignition.intensity = 0;
+    if (stage.kind === "vehicle") {
+      const booster = pose.boosterPlume ? frame.boosterPlume : 0;
+      const ship = pose.shipPlume ? frame.shipPlume : 0;
+      this.exhaust.position.y = -0.65;
+      this.exhaust.intensity = 19 * booster * (1 - 0.78 * frame.cutback) * together;
+      this.ignition.position.y = SECTION_SPAN.shipAft[0] + sectionLift("shipAft", explode, stageSep) + 0.24;
+      this.ignition.intensity = 11 * ship * together;
+      floorPower = (pose.boosterPlume ? booster : ship) * together;
+    } else if (stage.id === "cluster") {
+      floorPower = power * together;
+      this.exhaust.position.y = -0.65;
+      this.exhaust.intensity = 19 * floorPower;
+    } else if (stage.id === "hotStage") {
+      this.ignition.position.y = 2.3;
+      this.ignition.intensity = 10 * power * together
+        * MathUtils.smoothstep(stageSep, STAGING.ignition, STAGING.release) * (1 - stagingTravel(stageSep));
+    } else if (stage.id === "raptor3" || stage.id === "rvac") {
+      floorPower = power * together;
+    }
+    this.floor.fade(inside ? 0 : Math.max(0, 1 - floorPower * 1.6), inside ? 0 : floorPower);
+  }
+
   /* ---------- Loop ---------- */
 
   private readonly tick = (now: number) => {
@@ -497,8 +532,7 @@ export class Viewer {
     this.poseSignature = pose;
     this.cameraSignature = camera;
 
-    const plume = Math.max(frame.shipPlume, frame.boosterPlume, this.view.stage.kind === "assembly" ? frame.power : 0);
-    this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
+    this.lightEngines(frame, inside);
     this.renderer.render(this.scene, this.camera);
 
     const { width, height } = this.size;

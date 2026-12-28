@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3, type Object3D } from "three";
+import { Group, PointLight, Quaternion, Vector3, type Object3D } from "three";
 import { RAPTOR, RVAC } from "../../dimensions";
 import { CH4_SPEED_RATIO } from "../../simulation";
 import type { SimFrame } from "../../types";
@@ -115,7 +115,9 @@ export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, stee
     vacuum,
   });
   plume.place(0, engine.matrix.identity());
-  engine.add(plume.group);
+  const ignition = new PointLight("#ffcf9c", 0, vacuum ? 3.2 : 1.9);
+  ignition.position.y = vacuum ? -RVAC.length + 0.8 : RAPTOR.y.exit + 0.42;
+  engine.add(plume.group, ignition);
 
   const tilt = new Quaternion();
   return {
@@ -144,6 +146,7 @@ export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, stee
       const apart = clamp01(f.explode * 1.1);
       for (const a of actuators) a.update(tilt, (layout.actuator?.apart ?? 0) * apart, (layout.actuator?.lift ?? 0) * apart);
       const together = clamp01(1 - f.explode * 2.4);
+      ignition.intensity = f.power * together * (vacuum ? 0.95 : 0.23);
       gas.update(f.power * together, f.time);
       plume.update(f.power * together, f.time);
     },
