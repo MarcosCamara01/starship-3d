@@ -150,8 +150,8 @@ export function FireButton() {
   const firing = useArchive((s) => s.bench.firing);
   const setBench = useArchive((s) => s.setBench);
   return (
-    <button type="button" className="fire" onClick={() => setBench({ firing: !firing })}>
-      <Icon name={firing ? "pause" : "play"} />
+    <button type="button" className="fire" data-firing={firing || undefined} onClick={() => setBench({ firing: !firing })}>
+      <Icon name={firing ? "stop" : "play"} />
       {firing ? ui.cutOff : ui.fire}
     </button>
   );

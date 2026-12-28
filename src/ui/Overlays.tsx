@@ -5,7 +5,7 @@ import { useArchive, type Overlay } from "../store";
 import { PART_IDS, type PartId } from "../types";
 import { IconButton } from "./controls";
 import { useText } from "./hooks";
-import { Icon, PartGlyph } from "./icons";
+import { GitHubMark, Icon, PartGlyph } from "./icons";
 
 /** Native modal: the browser traps focus, closes on Escape and returns focus to the opener. */
 function Dialog({ name, title, children }: { name: Overlay; title: string; children: ReactNode }) {
@@ -143,11 +143,29 @@ function PartsIndex() {
               setCategory(null);
             }}
           >
-            {ui.clearSearch}
+            <span>{ui.clearSearch}</span>
           </button>
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** The gesture list, shown both in Help and under the introduction in About. */
+function Gestures() {
+  const { ui } = useText();
+  return (
+    <section>
+      <h3 className="heading">{ui.gestures}</h3>
+      <dl className="specs">
+        {Object.values(ui.gestureRows).map(([action, gesture]) => (
+          <div key={action}>
+            <dt>{action}</dt>
+            <dd>{gesture}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -167,19 +185,9 @@ function Help() {
   return (
     <Dialog name="help" title={ui.help}>
       <div className="help">
-        <section>
-          <h3 className="eyebrow">{ui.gestures}</h3>
-          <dl className="specs">
-            {Object.values(ui.gestureRows).map(([action, gesture]) => (
-              <div key={action}>
-                <dt>{action}</dt>
-                <dd>{gesture}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <Gestures />
         <section className="help-keys">
-          <h3 className="eyebrow">{ui.keyboard}</h3>
+          <h3 className="heading">{ui.keyboard}</h3>
           <dl className="specs">
             {shortcuts.map(([action, keys]) => (
               <div key={action}>
@@ -206,6 +214,20 @@ function Info() {
         <p>{ui.aboutIntro(PART_IDS.length)}</p>
         <p>{ui.aboutSources}</p>
         <p>{ui.illustrative}</p>
+        <Gestures />
+        <div className="credit">
+          <span className="eyebrow">{ui.aboutAuthor}</span>
+          <strong>Marcos Cámara</strong>
+          <p className="credit-links">
+            <a href="https://www.marcoscamara.com" target="_blank" rel="noopener noreferrer">
+              <span className="link">marcoscamara.com</span>
+            </a>
+            <a href="https://github.com/MarcosCamara01" target="_blank" rel="noopener noreferrer">
+              <GitHubMark />
+              <span className="link">MarcosCamara01</span>
+            </a>
+          </p>
+        </div>
         <p className="info-legal">{ui.aboutLegal}</p>
       </div>
     </Dialog>

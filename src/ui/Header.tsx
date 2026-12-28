@@ -1,11 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { LANGUAGES, LOCALES, type Locale } from "../i18n";
 import { PARTS } from "../partsCatalog";
 import { useArchive } from "../store";
 import { IconButton } from "./controls";
 import { resolveView } from "../viewSpec";
 import { enginesInView, useOccluder, usePhone, useText } from "./hooks";
+import { Icon } from "./icons";
 import { Readouts } from "./telemetry";
+
+const TITLE = ["Starship", "Block 2"];
+
+/**
+ * The title set letter by letter: each letter rises out of its line mask 35ms after the one
+ * before, and the signal dot lands last. The lines join into one on a wide window.
+ */
+function SplitTitle() {
+  let index = 0;
+  return (
+    <h1 aria-label={TITLE.join(" ")}>
+      {TITLE.map((line, lineIndex) => (
+        <span key={line} className="split-line" aria-hidden="true">
+          {[...line].map((char, charIndex) => (
+            <span key={charIndex} className="split-char" style={{ "--i": index++ } as CSSProperties}>
+              {char === " " ? "\u00a0" : char}
+            </span>
+          ))}
+          {lineIndex === TITLE.length - 1 && (
+            <span className="split-dot" style={{ "--i": index } as CSSProperties}>
+              .
+            </span>
+          )}
+        </span>
+      ))}
+    </h1>
+  );
+}
 
 /** A native select, laid invisibly over the current code: phones bring their own picker. */
 function LanguageSelect() {
@@ -76,12 +105,17 @@ export function Header() {
   return (
     <header className={`header${part ? " has-part" : ""}${showStrip ? " is-firing" : ""}`} {...bar}>
       <div className="card masthead" {...masthead}>
-        <span className="badge">Starship archive</span>
-        <div className="masthead-title">
-          <h1>Starship Block 2</h1>
-          <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
+        <a className="home" href="https://www.marcoscamara.com" aria-label={ui.backToSite}>
+          <Icon name="back" />
+          <b>MPC</b>
+        </a>
+        <div className="masthead-main">
+          <div className="masthead-title">
+            <SplitTitle />
+            <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
+          </div>
+          <p>Ship + Super Heavy · 123 m</p>
         </div>
-        <p>Ship + Super Heavy · 123 m</p>
       </div>
 
       <div className={`card strip${showStrip ? " is-shown" : ""}`} aria-hidden={!showStrip} {...strip}>

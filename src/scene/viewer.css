@@ -2,28 +2,28 @@
 .viewport canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .viewport canvas:active { cursor: grabbing; }
 
-.callouts, .hotspots { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease-out), visibility 180ms; }
+.callouts, .hotspots { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease-out-expo), visibility 180ms; }
 .callouts.is-on, .hotspots.is-on { opacity: 1; visibility: visible; }
 .callouts svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.callouts polyline { fill: none; stroke: var(--ink); stroke-opacity: 0.45; stroke-width: 1; transition: opacity 140ms ease; }
-.callouts circle { fill: var(--accent); transition: opacity 140ms ease; }
-.callout { position: absolute; left: 0; top: 0; height: 22px; padding: 0 8px; border-radius: 5px; background: rgb(255 255 255 / 0.92); box-shadow: 0 0 0 1px rgb(24 24 27 / 0.09), 0 2px 6px rgb(24 24 27 / 0.07); color: var(--ink); font-size: 11.5px; line-height: 22px; font-weight: 500; white-space: nowrap; transition: opacity 140ms ease; }
+.callouts polyline { fill: none; stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 1; transition: opacity 140ms ease; }
+.callouts rect { fill: var(--signal); transition: opacity 140ms ease; }
+/* labels.ts stacks the plates on a 22px pitch (19px on a phone); keep both heights. */
+.callout { position: absolute; left: 0; top: 0; height: 22px; padding: 0 7px; background: var(--surface); border: 1px solid var(--soft); color: var(--ink); font-size: 11.5px; line-height: 20px; font-weight: 600; white-space: nowrap; transition: opacity 140ms ease; }
 
-@media (max-width: 760px) { .callout { height: 19px; padding: 0 6px; font-size: 10.5px; line-height: 19px; } }
+@media (max-width: 760px) { .callout { height: 19px; padding: 0 5px; font-size: 10.5px; line-height: 17px; } }
 
-.hotspot { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 160ms var(--ease-out), visibility 160ms; }
+.hotspot { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 160ms var(--ease-out-expo), visibility 160ms; }
 .hotspots.is-on .hotspot.is-shown { opacity: 1; visibility: visible; pointer-events: auto; }
 .hotspot::before { content: ""; position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; }
-.hotspot-number { position: absolute; left: -11px; top: -11px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / 0.94); box-shadow: 0 0 0 1px rgb(24 24 27 / 0.16), 0 2px 6px rgb(24 24 27 / 0.16); color: var(--ink); font: 600 10px/1 var(--mono); font-variant-numeric: tabular-nums; transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease; }
-.hotspot-title { position: absolute; left: 17px; top: -12px; height: 24px; padding: 0 9px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; line-height: 24px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); }
+.hotspot-number { position: absolute; left: -11px; top: -11px; display: grid; place-items: center; width: 22px; height: 22px; background: var(--surface); border: 1px solid var(--ink); color: var(--ink); font: 500 10px/1 var(--mono); font-variant-numeric: tabular-nums; transition: transform 160ms var(--ease-out-expo), background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.hotspot-title { position: absolute; left: 17px; top: -12px; height: 24px; padding: 0 9px; background: var(--inv); color: var(--inv-ink); font-size: 12px; line-height: 24px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity 140ms var(--ease-out-expo), transform 140ms var(--ease-out-expo); }
 .hotspot:active .hotspot-number { transform: scale(0.94); }
-.hotspot:focus-visible { outline: none; }
-.hotspot:focus-visible .hotspot-number { background: var(--accent); color: #fff; outline: 2px solid var(--accent); outline-offset: 2px; }
-.hotspot:focus-visible { z-index: 2; }
+.hotspot:focus-visible { outline: none; z-index: 2; }
+.hotspot:focus-visible .hotspot-number { background: var(--signal); border-color: var(--signal); color: var(--on-signal); outline: 2px solid var(--signal); outline-offset: 2px; }
 .hotspot:focus-visible .hotspot-title { opacity: 1; transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .hotspot:hover { z-index: 2; }
-  .hotspot:hover .hotspot-number { background: var(--accent); color: #fff; transform: scale(1.08); }
+  .hotspot:hover .hotspot-number { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
   .hotspot:hover .hotspot-title { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {

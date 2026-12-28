@@ -155,7 +155,7 @@ export function PropellantPath({ live }: { live: boolean }) {
       </figcaption>
       <svg viewBox="0 0 332 208" role="img" aria-label={path.description}>
         <path className="path-pipes" d={STREAMS} />
-        <path stroke="#d9381e" strokeWidth="4" strokeOpacity="0.65" d={COOLING} />
+        <path stroke="var(--signal)" strokeWidth="4" strokeOpacity="0.65" d={COOLING} />
         <path className="path-cross" d={CROSSFEED} />
         <g ref={flow} className="path-flow">
           <path d={STREAMS + COOLING + EXHAUST} />
@@ -180,7 +180,7 @@ export function PropellantPath({ live }: { live: boolean }) {
         </g>
         <g fill="var(--ink)">
           <path d="M93 21l7 4-7 4zM130 47l-7 4 7 4zM130 147l-7 4 7 4zM201 87l7 4-7 4zM201 107l7 4-7 4zM93 181l7 4-7 4z" />
-          <path fill="#d9381e" d="M206 119l-7 4 7 4z" />
+          <path fill="var(--signal)" d="M206 119l-7 4 7 4z" />
         </g>
         <g className="path-text">
           <text x="1" y="55">LOX</text>
