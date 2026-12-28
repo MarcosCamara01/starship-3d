@@ -49,7 +49,7 @@ export class Plume {
       depthWrite: false,
       blending: NormalBlending,
       // Jets in a crowd overlap, so each one carries less gas.
-      defines: { SAMPLES: count > 6 ? SAMPLES.few : SAMPLES.many, OPACITY: count > 6 ? "0.62" : "1.55", PALE: count > 6 ? "0.38" : "0.0", SHOCK: count > 6 ? "0.45" : "1.0", [kind.toUpperCase()]: 1, ...(kind === "seaLevel" && count > 6 && { CROWD: 1 }) },
+      defines: { SAMPLES: count > 6 ? SAMPLES.few : SAMPLES.many, OPACITY: count > 6 ? "0.62" : "1.55", PALE: count > 6 ? "0.38" : "0.0", [kind.toUpperCase()]: 1, ...(kind === "seaLevel" && count > 6 && { CROWD: 1 }) },
       uniforms: { uPower: { value: 0 }, uTime: { value: 0 } },
       // Gas space: the jet leaves the exit at s = 0 and runs along +s; both s and the radius are in exit radii.
       vertexShader: /* glsl */ `
@@ -125,9 +125,12 @@ export class Plume {
               float body = 1.0 - smoothstep(edge * 0.5, edge, r);
               float density = body * (0.62 * exp(-t * 1.9) + 0.1);
               // Mach disk, and the two shock cones that meet on it.
-              float disk = exp(-pow(phase / 0.11, 2.0) - pow(r / 0.3, 2.0));
-              float cone = exp(-pow((r - abs(phase) * 1.55) / 0.085, 2.0)) * body;
-              float shock = (disk * 1.7 + cone * 0.42) * order * SHOCK;
+              float shock = 0.0;
+              #ifndef CROWD
+                float disk = exp(-pow(phase / 0.11, 2.0) - pow(r / 0.3, 2.0));
+                float cone = exp(-pow((r - abs(phase) * 1.55) / 0.085, 2.0)) * body;
+                shock = (disk * 1.7 + cone * 0.42) * order;
+              #endif
               vec3 tint = mix(vec3(0.30, 0.36, 0.95), vec3(0.56, 0.46, 0.92), smoothstep(0.25, 1.0, r / edge));
               tint = mix(tint, vec3(0.76, 0.66, 0.93), smoothstep(0.1, 0.75, t));
               tint = mix(tint, vec3(0.82, 0.78, 0.99), PALE);
@@ -156,6 +159,18 @@ export class Plume {
             light += clear * (1.0 - veil) * tint;
             clear *= veil;
           }
+          #ifdef CROWD
+            // Six samples step over a Mach disk, so a crowded jet reads its cells once, where the ray passes nearest the axis.
+            vec3 near = vGas + ray * max(0.0, -b / max(a, 1e-6));
+            float along = near.y / burn;
+            float off = abs(fract(along / 2.35) - 0.5);
+            float away = length(near.xz);
+            float gem = exp(-pow(off / 0.13, 2.0) - pow(away / 0.34, 2.0));
+            gem += 0.28 * exp(-pow((away - off * 1.5) / 0.13, 2.0)) * (1.0 - smoothstep(0.45, 0.85, away));
+            gem = min(1.0, gem) * exp(-along * 0.085) * smoothstep(0.0, 0.5, along) * min(1.0, 2.2 * (1.0 - clear));
+            light = mix(light, vec3(0.93, 0.95, 1.0), gem);
+            clear *= 1.0 - gem;
+          #endif
           float alpha = 1.0 - clear;
           if (alpha < 0.004) discard;
           float flicker = 0.95 + 0.05 * noise(vec3(uTime * 19.0, vSeed, 0.0));
