@@ -18,8 +18,9 @@ interface FlapSpec {
 
 export const FORWARD_FLAP: FlapSpec = {
   azimuth: degrees(112),
-  hinge: [114, 118.8],
-  planform: (l) => [[0, 0.02], [2.25, 0.02], [2.7, 0.75], [1.75, 3.55], [0.5, l - 0.02], [0, l - 0.02]],
+  hinge: [114.3, 119.7],
+  // The hinge leans inwards with the ogive, so the foot drops outboard to stay level and the tip stands upright.
+  planform: (l) => [[0, 0.34], [2.95, -0.72], [3.42, 0.5], [0.5, l - 0.02], [0, l - 0.02]],
   thickness: [0.17, 0.08],
 };
 
@@ -243,5 +244,5 @@ export function addHingeFairing(section: Section, spec: FlapSpec, side: 1 | -1, 
 /** Middle of the plate, for callouts on `Flap.pivot`. */
 export const flapCentre = (spec: FlapSpec): Vector3 => {
   const [bottom, top] = spec.hinge;
-  return new Vector3(spec === AFT_FLAP ? 2.4 : 1.5, (top - bottom) * 0.42, 0);
+  return new Vector3(spec === AFT_FLAP ? 2.4 : 1.6, (top - bottom) * (spec === AFT_FLAP ? 0.42 : 0.28), 0);
 };

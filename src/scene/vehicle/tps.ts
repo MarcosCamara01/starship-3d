@@ -41,30 +41,46 @@ function interpolate(stations: readonly Station[], s: number): Station {
   return { s, r: mix(a.r, b.r), y: mix(a.y, b.y), n: [mix(a.n[0], b.n[0]), mix(a.n[1], b.n[1])] };
 }
 
+/** The part of a contour above height `y`. */
+function startingAt(contour: readonly P2[], y: number): P2[] {
+  const i = contour.findIndex((p) => p[1] > y);
+  const a = contour[i - 1];
+  const b = contour[i];
+  if (!a || !b) return [...contour];
+  return [[a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]), y], ...contour.slice(i)];
+}
+
+/** Azimuth range of a tiled surface. */
+export interface TileArc {
+  start: number;
+  sweep: number;
+}
+const WINDWARD: TileArc = { start: -TPS_HALF, sweep: TPS_HALF * 2 };
+/** What the windward shell leaves open. */
+export const LEEWARD: TileArc = { start: TPS_HALF, sweep: Math.PI * 2 - TPS_HALF * 2 };
+
 /**
  * Tiled shell over a steel contour (listed bottom to top). On the nose it is laid in courses, each with
- * its own circumference, because one hexagon grid cannot wrap an ogive without squashing.
+ * its own circumference, because one hexagon grid cannot wrap an ogive without squashing. Courses that
+ * begin below `lowest` are left out; the rest keep their places, so shells with different arcs line up.
  */
-export function tiledShell(m: Materials, steel: readonly P2[], bottomV: number): Group {
+export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, { start, sweep }: TileArc = WINDWARD, lowest = -Infinity): Group {
   const g = new Group();
-  const start = -TPS_HALF;
-  const sweep = TPS_HALF * 2;
-  const steps = 72;
-  const face = offsetContour(steel, FACE);
-  const back = offsetContour(steel, BACK);
-  const stations = measure(face);
+  const steps = Math.ceil((sweep / WINDWARD.sweep) * 72);
+  const stations = measure(offsetContour(whole, FACE));
   const total = stations.at(-1)?.s ?? 0;
-  const straight = (steel[0]?.[0] ?? 0) === (steel.at(-1)?.[0] ?? 0);
+  const straight = (whole[0]?.[0] ?? 0) === (whole.at(-1)?.[0] ?? 0);
+  let steel = whole;
 
   if (straight) {
-    g.add(mesh(patch(face, { start, sweep, steps }), m.hullTps));
+    g.add(mesh(patch(offsetContour(steel, FACE), { start, sweep, steps }), m.hullTps));
   } else {
     // Each course is whole rows of tiles whose first and last points are trimmed flat at the joint.
     const trim = ROW / 3;
     let from = 0;
     let row = Math.ceil(bottomV / ROW);
     while (from < total) {
-      const here = interpolate(stations, from).r;
+      const { r: here, y: foot } = interpolate(stations, from);
       const rows = here > 2.8 ? 4 : here > 1.5 ? 3 : here > 0.6 ? 2 : 1;
       let to = from + rows * ROW - trim;
       if (to > total - ROW * 0.6) to = total;
@@ -73,7 +89,9 @@ export function tiledShell(m: Materials, steel: readonly P2[], bottomV: number):
       const b = to === total ? total : to - JOINT / 2;
       const course = Array.from({ length: count + 1 }, (_, i) => interpolate(stations, a + ((b - a) * i) / count));
       const v = row * ROW - trim - from;
-      g.add(
+      const left = foot < lowest;
+      if (left) steel = startingAt(whole, interpolate(stations, to).y);
+      if (!left) g.add(
         mesh(
           patch(course.map((p): P2 => [p.r, p.y]), {
             start,
@@ -91,6 +109,8 @@ export function tiledShell(m: Materials, steel: readonly P2[], bottomV: number):
     }
     g.add(mesh(patch(offsetContour(steel, FACE - 0.012), { start, sweep, steps }), m.hullTps));
   }
+  const face = offsetContour(steel, FACE);
+  const back = offsetContour(steel, BACK);
   g.add(mesh(patch(back, { start, sweep, steps, inward: true }), m.ablator));
 
   // Trim: a tile-black strip along both sides and a closing face at each end.

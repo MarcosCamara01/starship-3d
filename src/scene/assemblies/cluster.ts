@@ -140,13 +140,13 @@ export function createCluster(m: Materials): Assembly {
   /* ---------- Puck ---------- */
 
   const puck = place(new Group(), -1.62);
-  puck.add(f.cast(hubPlate(m, e.jacket)));
+  puck.add(f.cast(hubPlate(m, e.plate)));
   puck.add(
     openings.add(
       CUT,
       (s) => {
         const g = new Group();
-        g.add(annulus(s, m, e.jacket), ...radialRibs(s, e.ground), ...ringWebs(s, m, e.ground));
+        g.add(annulus(s, m, e.plate), ...radialRibs(s, e.ground), ...ringWebs(s, m, e.ground));
         g.add(boltRing(80, PLATE.rim - 0.045, 0.014, PLATE.top, m.bolt, s, { phase: 0.02 }));
         return g;
       },

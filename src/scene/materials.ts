@@ -72,7 +72,7 @@ export function createMaterials() {
     color: "#ffffff",
     map: t.steel.color,
     roughnessMap: t.steel.roughness,
-    roughness: 0.82,
+    roughness: 0.87,
     bumpMap: t.steel.bump,
     bumpScale: 1.2,
   });
@@ -107,6 +107,13 @@ export function createMaterials() {
     flapTps: heatedTiles(tps, thermal, "flap"),
     fairingTps: heatedTiles(tps, thermal, "fairing"),
     stringer: metal({ color: "#a9a7a2", roughness: 0.42 }),
+    /** Corrugated 304L cladding, the same steel as the hull. */
+    chineSteel: metal({ map: t.chine.color, normalMap: t.chine.normal, roughness: 0.4 }),
+    blastDome: metal({ map: t.blastDome.color, metalness: 0.92, roughness: 0.42 }),
+    /** Heat-darkened grid fins. Dark, but light enough that every cell keeps its shading. */
+    gridFin: metal({ color: "#58595e", metalness: 0.9, roughness: 0.44 }),
+    /** Thermal apron, thruster ports and stencils. */
+    charcoal: new MeshStandardMaterial({ color: "#4b4d52", roughness: 0.78, metalness: 0.15 }),
 
     // Machined and cast engine metals
     machined: metal({ color: "#d6d5d1", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.55 }),

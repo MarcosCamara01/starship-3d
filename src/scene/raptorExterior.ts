@@ -20,6 +20,8 @@ import {
   loxTapPath,
   nozzleOuter,
   nozzleWall,
+  RVAC_RING_Y,
+  splitAt,
   TVC_BRACKET,
   TVC_PHI,
   bellAt,
@@ -56,7 +58,17 @@ export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materi
   // Bell: hot-gas wall inside, jacket outside, one closed solid.
   const bellSteps = pick(10, 15, 36);
   const inside = nozzleWall(kind, bellSteps);
-  g.add(shell(nozzleOuter(kind, bellSteps), inside, FULL, { skin: e.jacket, wet: kind === "vacuum" ? m.inconel : e.hotCopper, cap: e.jacket }, pick(28, 40, 84)));
+  const outside = nozzleOuter(kind, bellSteps);
+  const bell = (outer: readonly P2[], inner: readonly P2[], skin: Material) =>
+    g.add(shell(outer, inner, FULL, { skin, wet: kind === "vacuum" ? m.inconel : e.hotCopper, cap: skin }, pick(28, 40, 84)));
+  if (kind === "vacuum") {
+    const [outerTop, outerEnd] = splitAt(outside, RVAC_RING_Y[0]);
+    const [innerTop, innerEnd] = splitAt(inside, RVAC_RING_Y[0]);
+    bell(outerTop, innerTop, e.jacket);
+    bell(outerEnd, innerEnd, e.extension);
+  } else {
+    bell(outside, inside, e.jacket);
+  }
   const exitRadius = kind === "vacuum" ? RVAC.exitRadius : RAPTOR.exitRadius;
   const exitY = kind === "vacuum" ? -RVAC.length : RAPTOR.y.exit;
   g.add(torus(exitRadius - 0.013, 0.013, exitY + 0.013, m.machined, high ? 12 : 4, pick(24, 40, 84)));
@@ -111,6 +123,3 @@ export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materi
   }
   return bake(g);
 }
-
-/** Stiffening rings on the vacuum bell. */
-export const RVAC_RING_Y = [-2.72, -3.08, -3.44, -3.8, -4.1] as const;

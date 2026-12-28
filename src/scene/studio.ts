@@ -41,8 +41,8 @@ export function studioEnvironment(renderer: WebGLRenderer): Texture {
   ]);
   room.add(dome);
   const deg = Math.PI / 180;
-  panel(3.2, 15, 9, "#fffaf2", 118 * deg, 2);
-  panel(1.4, 15, 6.5, "#f4f7ff", 20 * deg, 2);
+  panel(3.2, 15, 7.4, "#fffaf2", 118 * deg, 2);
+  panel(1.4, 15, 5.6, "#f4f7ff", 20 * deg, 2);
   panel(2.2, 13, 5, "#fff6ea", 205 * deg, 2);
   panel(1.1, 14, 5, "#ffffff", 290 * deg, 1);
   panel(3.4, 16, 0.045, "#ffffff", 72 * deg, 0);

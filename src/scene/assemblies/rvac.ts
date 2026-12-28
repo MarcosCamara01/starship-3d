@@ -7,9 +7,8 @@ import { Callouts } from "../propulsion/callouts";
 import { buildEngine, type EngineLayout } from "../propulsion/engine";
 import { engineMaterials } from "../propulsion/engineMaterials";
 import { CASING_CUT } from "../propulsion/powerheads";
-import { bellAt, MANIFOLD_Y, manifoldRadius, REGEN_TOTAL } from "../propulsion/profiles";
+import { bellAt, MANIFOLD_Y, manifoldRadius, REGEN_TOTAL, RVAC_RING_Y } from "../propulsion/profiles";
 import { fillet, shell } from "../propulsion/shapes";
-import { RVAC_RING_Y } from "../raptorExterior";
 
 const HEAD = [0, 0.55] as const;
 const SIDE = [0.55, 0.55] as const;
@@ -83,8 +82,8 @@ export function createRvac(m: Materials): Assembly {
     .add("Cooling Channels", x.nozzle.liner, [0.62, -3.3, 0.62], "open")
     .add("Nickel-Alloy Bell", x.nozzle.liner, [-0.48, -3.76, 0.88], "open")
     .add("Vacuum Bell Exit", x.nozzle.liner, [0.98, -RVAC.length + 0.05, 0.56]);
-  const ring = rings[2];
-  if (ring) callouts.add("Stiffening Rings", ring, [-0.85, RVAC_RING_Y[2], 0.38]);
+  const ring = rings[1];
+  if (ring) callouts.add("Stiffening Rings", ring, [-0.94, RVAC_RING_Y[1], 0.42]);
   return {
     root: x.root,
     labels: callouts.labels,
