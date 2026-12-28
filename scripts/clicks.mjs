@@ -532,9 +532,10 @@ async function controls() {
 
 const suites = { engine, camera, review, controls, clearance, fittings, panels, languages };
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(suites);
-await Promise.all(wanted.map((name) => {
+// Each suite times real input and animation on the same GPU.
+for (const name of wanted) {
   const [suite, lang] = name.split(":");
-  return suites[suite](lang);
-}));
+  await suites[suite](lang);
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
