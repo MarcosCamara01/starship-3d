@@ -15,6 +15,8 @@ import {
   nozzleSkin,
   nozzleWall,
   REGEN,
+  RVAC_RING_Y,
+  splitAt,
   type Bell,
 } from "./profiles";
 import { azimuths, weld, offset, opening, shell, type OpeningOptions, type Sector } from "./shapes";
@@ -191,13 +193,19 @@ export function nozzle({ m, e, openings }: BuildContext, kind: Bell, halves: Ope
   const inner = nozzleSkin(kind, channelTop, 40, 0.036, top, rim);
   inner[0] = [inner[0]![0], top];
   inner[inner.length - 1] = [inner[inner.length - 1]![0], rim];
+  const walls: [P2[], P2[], Material][] = [[jacketOuter, inner, e.jacket]];
+  if (kind === "vacuum") {
+    const [outerTop, outerEnd] = splitAt(jacketOuter, RVAC_RING_Y[0]);
+    const [innerTop, innerEnd] = splitAt(inner, RVAC_RING_Y[0]);
+    walls.splice(0, 1, [outerTop, innerTop, e.jacket], [outerEnd, innerEnd, e.extension]);
+  }
   return {
     jacket: openings.add(
       CASING_CUT,
       (s) => {
         const g = new Group();
+        for (const [outside, inside, skin] of walls) g.add(shell(outside, inside, s, { skin, wet: e.ground, cap: m.cutFace }, 160));
         g.add(
-          shell(jacketOuter, inner, s, { skin: e.jacket, wet: e.ground, cap: m.cutFace }, 160),
           shell(
             [[exit + 0.0242, rim - 0.0005], [exit + 0.0275, rim - 0.004], [exit + 0.0275, rim - 0.013], [exit + 0.024, rim - 0.016]],
             [[exit - 0.0005, rim - 0.0005], [exit + 0.003, rim - 0.016]],

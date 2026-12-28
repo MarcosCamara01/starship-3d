@@ -143,6 +143,20 @@ export function nozzleSkin(kind: Bell, distance: number, steps = 34, height = 0,
 }
 export const nozzleOuter = (kind: Bell, steps?: number) => nozzleSkin(kind, REGEN_TOTAL, steps, MANIFOLD_BULGE);
 
+/** Stiffening rings on the vacuum bell. The first covers the joint between the milled bell and its tube extension. */
+export const RVAC_RING_Y = [-2.72, -3.7, -4.18] as const;
+
+/** Cut a contour listed top to bottom at height `at`. Both parts share the point on the cut. */
+export function splitAt(contour: readonly P2[], at: number): [P2[], P2[]] {
+  const i = contour.findIndex(([, y]) => y < at);
+  const a = contour[i - 1];
+  const b = contour[i];
+  if (!a || !b) throw new Error("The cut lies outside the contour");
+  const t = (at - a[1]) / (b[1] - a[1]);
+  const cut: P2 = [a[0] + (b[0] - a[0]) * t, at];
+  return [[...contour.slice(0, i), cut], [cut, ...contour.slice(i)]];
+}
+
 /** Volute radius grows with the turn and leaves at local azimuth 90 degrees, heading -z. */
 const scrollRadius = (phi: number) => {
   const turn = ((((phi - 91 * DEG) % TAU) + TAU) % TAU) / TAU;
