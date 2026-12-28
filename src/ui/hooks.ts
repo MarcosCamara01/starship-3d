@@ -74,6 +74,8 @@ const GROUP_ENGINES: Record<EngineGroup, number> = {
   outer: BOOSTER_ENGINES.outer.count,
 };
 const VACUUM = RATED.vacuumThrustTf / RATED.thrustTf;
+/** A sea-level Raptor above the atmosphere, where the ship burns its three. */
+const SEA_LEVEL_IN_VACUUM = RATED.seaLevelVacuumThrustTf / RATED.thrustTf;
 
 /**
  * Engines that burn in the current view, and their thrust in units of one sea-level Raptor.
@@ -91,6 +93,6 @@ export function enginesInView(s: ArchiveState, { ship, centerOnly }: ReturnType<
   const { seaLevel, vacuum } = SHIP_ENGINES;
   return {
     count: booster + (ship ? seaLevel.count + vacuum.count : 0),
-    thrust: booster + (ship ? seaLevel.count + vacuum.count * VACUUM : 0),
+    thrust: booster + (ship ? seaLevel.count * SEA_LEVEL_IN_VACUUM + vacuum.count * VACUUM : 0),
   };
 }

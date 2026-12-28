@@ -4,10 +4,11 @@ import { boltCircle, mesh, revolve, ring, rod } from "../kit";
 import type { Materials } from "../materials";
 
 export const DECK = SECTION_SPAN.shipBay[0] + DOME_HEIGHT + 0.08;
-const LEVELS = 14;
-const PITCH = 0.3;
+/** The load of Flight 16. */
+const LEVELS = 24;
+const PITCH = 0.17;
 /** Underside of the lowest satellite, vehicle space. */
-export const FIRST = DECK + 0.54;
+export const FIRST = DECK + 0.44;
 const SIZE = { x: 6.2, z: 3 } as const;
 const CENTRE_Z = -0.62;
 const RAIL_X = SIZE.x / 2 + 0.17;
@@ -22,22 +23,22 @@ export function payloadRack(m: Materials): Group {
   for (let i = 0; i < LEVELS; i++) {
     const y = FIRST + i * PITCH;
     // Phased arrays below, bus frame, folded solar wing on top.
-    box(0, y + 0.03, 0, SIZE.x, 0.05, SIZE.z, m.whitePaint);
-    for (const x of [-2.32, -0.78, 0.78, 2.32]) box(x, y - 0.006, 0, 1.38, 0.02, SIZE.z - 0.34, m.blackGlaze);
-    box(0, y + 0.105, 0, SIZE.x - 0.12, 0.096, SIZE.z - 0.12, m.machined);
-    for (const x of [-1.55, 1.55]) box(x, y + 0.183, 0, 2.94, 0.05, SIZE.z - 0.2, m.solar);
+    box(0, y + 0.018, 0, SIZE.x, 0.028, SIZE.z, m.whitePaint);
+    for (const x of [-2.32, -0.78, 0.78, 2.32]) box(x, y - 0.002, 0, 1.38, 0.014, SIZE.z - 0.34, m.blackGlaze);
+    box(0, y + 0.064, 0, SIZE.x - 0.12, 0.062, SIZE.z - 0.12, m.machined);
+    for (const x of [-1.55, 1.55]) box(x, y + 0.112, 0, 2.94, 0.03, SIZE.z - 0.2, m.solar);
     // Leeward edge: thrusters, laser terminals and harness covers.
-    for (const x of [-2.6, 2.6]) box(x, y + 0.105, -SIZE.z / 2 + 0.03, 0.42, 0.075, 0.08, m.castDark);
+    for (const x of [-2.6, 2.6]) box(x, y + 0.064, -SIZE.z / 2 + 0.03, 0.42, 0.05, 0.08, m.castDark);
     for (const x of [-1.45, 1.45]) {
-      const lens = revolve(ring(0, 0.045, 0, 0.06), { segments: 20 });
+      const lens = revolve(ring(0, 0.026, 0, 0.06), { segments: 20 });
       lens.rotateX(-Math.PI / 2);
-      g.add(mesh(lens, m.brass, [x, y + 0.105, -SIZE.z / 2 + 0.058]));
+      g.add(mesh(lens, m.brass, [x, y + 0.064, -SIZE.z / 2 + 0.058]));
     }
-    box(0, y + 0.105, -SIZE.z / 2 + 0.035, 1.5, 0.05, 0.07, m.stringer);
+    box(0, y + 0.064, -SIZE.z / 2 + 0.035, 1.5, 0.034, 0.07, m.stringer);
     // Carrier shelves on both sides.
     for (const side of [-1, 1]) {
       for (const z of [-1.15, 0, 1.15]) {
-        box(side * (SIZE.x / 2 + 0.03), y + 0.105, z, 0.1, 0.07, 0.24, m.brass);
+        box(side * (SIZE.x / 2 + 0.03), y + 0.064, z, 0.1, 0.05, 0.24, m.brass);
       }
     }
   }

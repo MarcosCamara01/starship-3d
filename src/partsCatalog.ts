@@ -159,7 +159,7 @@ export const PARTS: Record<PartId, Part> = {
   boosterCh4: {
     category: "propellant",
     related: ["boosterLox", "gridFin", "shipCh4", "hotStage"],
-    isolated: slices("boosterCh4"),
+    isolated: slices("boosterCh4", "boosterFwd"),
     open: contextCut,
     propellantPath: false,
     handTurn: false,

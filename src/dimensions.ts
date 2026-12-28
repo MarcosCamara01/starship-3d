@@ -10,33 +10,44 @@ export const WALL = 0.05;
 export const RING_HEIGHT = 1.83;
 export const DOME_HEIGHT = 2;
 
-export const BOOSTER_HEIGHT = 71;
+export const BOOSTER_HEIGHT = 72.3;
 export const SHIP_HEIGHT = 52.1;
 export const STACK_HEIGHT = BOOSTER_HEIGHT + SHIP_HEIGHT;
 
 /** Shell extents in vehicle space, [bottom, top]. */
 export const SECTION_SPAN: Record<SectionId, readonly [number, number]> = {
-  boosterAft: [1.3, 5.9],
-  boosterLox: [5.9, 38.2],
-  boosterCh4: [38.2, 63.5],
-  boosterFwd: [63.5, 69.2],
-  hotStage: [69.2, 71],
-  shipAft: [71, 78],
-  shipLox: [78, 91.4],
-  shipCh4: [91.4, 102.9],
-  shipBay: [102.9, 110.5],
-  shipNose: [110.5, 123.1],
+  boosterAft: [1.3, 5.75],
+  boosterLox: [5.75, 46.25],
+  boosterCh4: [46.25, 62.6],
+  /** Upper end of the methane tank, with the grid-fin drives inside it. */
+  boosterFwd: [62.6, 70],
+  /** Truss over the methane dome, welded to the booster. */
+  hotStage: [70, 72.3],
+  shipAft: [72.3, 78.6],
+  shipLox: [78.6, 93],
+  shipCh4: [93, 105.2],
+  shipBay: [105.2, 112.2],
+  shipNose: [112.2, 124.4],
 };
 
 /**
  * Rims of the aft domes, which close the oxygen tanks at the bottom. `scripts/volumes.mjs` integrates
  * the tanks between these domes and holds them to the propellant masses on the plates.
  */
-export const LOX_FLOOR = { booster: 6.4, ship: 78.6 } as const;
-/** Methane pipes through the oxygen tanks, outer radius. */
-export const DOWNCOMER_RADIUS = { booster: 0.55, ship: 0.3 } as const;
-/** Landing propellant in the nose, in the same 3.6 to 1 mass ratio as the main tanks. */
-export const HEADER = { lox: { y: 119.5, r: 1.75 }, ch4: { y: 116, r: 1.59 } } as const;
+export const LOX_FLOOR = { booster: 5.95, ship: 79.2 } as const;
+/**
+ * Methane pipes through the oxygen tanks, outer radius. SpaceX compares the V3 booster tube with a
+ * Falcon 9 first stage, and about 3 m is the reported width.
+ */
+export const DOWNCOMER_RADIUS = { booster: 1.5, ship: 0.3 } as const;
+/**
+ * Landing propellant in the nose, in the same 3.6 to 1 mass ratio as the main tanks. The oxygen fills a
+ * cone that follows the ogive `wallInset` inside the outer skin, closed below by a shallow dome.
+ */
+export const HEADER = {
+  loxCone: { baseY: 121.67, tipY: 124.25, wallInset: 0.14, domeRise: 0.45 },
+  ch4: { y: 118.2, r: 1.62 },
+} as const;
 
 export const SHIP_SECTIONS: readonly SectionId[] = ["shipAft", "shipLox", "shipCh4", "shipBay", "shipNose"];
 export const BOOSTER_SECTIONS: readonly SectionId[] = [
@@ -117,7 +128,7 @@ export const BOOSTER_ENGINES = {
 
 export const SHIP_ENGINES = {
   /** Vehicle-space y of every ship engine pivot. */
-  gimbalY: 75.7,
+  gimbalY: 76.65,
   seaLevel: { count: 3, radius: 0.85, phase: Math.PI / 3 },
   vacuum: { count: 3, radius: 3.2, phase: 0 },
 } as const;

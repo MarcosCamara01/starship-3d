@@ -5,7 +5,7 @@ import { polar, stage, TAU } from "./kit";
 import { Plume } from "./plume";
 import type { Materials } from "./materials";
 import { createAnchors, createLabels } from "./vehicle/anchors";
-import { createBooster } from "./vehicle/booster";
+import { createBooster, TRUSS_BAYS } from "./vehicle/booster";
 import { createShip } from "./vehicle/ship";
 
 export interface FullStack {
@@ -16,8 +16,8 @@ export interface FullStack {
   update(frame: SimFrame): void;
 }
 
-/** Sections with a view into them even when both neighbours are in place: engine bays and the vented interstage. */
-const OPEN_ENDED: readonly SectionId[] = ["boosterAft", "boosterFwd", "hotStage", "shipAft"];
+/** Sections with a view into them even when both neighbours are in place: engine bays and the open truss. */
+const OPEN_ENDED: readonly SectionId[] = ["boosterAft", "hotStage", "shipAft"];
 export function createFullStack(m: Materials): FullStack {
   const root = new Group();
   const booster = createBooster(m);
@@ -34,11 +34,11 @@ export function createFullStack(m: Materials): FullStack {
     return found;
   };
   const ring = find("hotStage").group;
-  const vents = new Plume({ exitRadius: 0.245, exitY: 0, length: 5.2, vacuum: true, count: 36 });
+  const vents = new Plume({ exitRadius: 0.42, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
   const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.12);
-  for (let i = 0; i < 36; i++) {
-    const phi = (i * TAU) / 36;
-    const origin = polar(phi, 4.18, SECTION_SPAN.hotStage[0] + 0.83);
+  for (let i = 0; i < TRUSS_BAYS; i++) {
+    const phi = ((i + 0.5) * TAU) / TRUSS_BAYS;
+    const origin = polar(phi, 4.22, SECTION_SPAN.hotStage[0] + 1.05);
     vents.place(i, new Matrix4().makeRotationY(phi).multiply(outward).setPosition(origin));
   }
   ring.add(vents.group);

@@ -1,14 +1,14 @@
 import { BufferGeometry, ExtrudeGeometry, Group, Path, Shape, Vector2, type Material } from "three";
-import { bake, boltCircle, merge, mesh, revolve, ring, type BakedPart } from "./kit";
+import { bake, boltCircle, merge, mesh, revolve, ring, type BakedPart, type P2 } from "./kit";
 import type { Materials } from "./materials";
 import { prism } from "./mechanisms/solids";
 
 /** Fin frame: the shaft lies on +x from the origin, the lattice is open along y, z is the span. */
-export const GRID_FIN = { rootX: 0.75, width: 3.4, height: 3.9, depth: 0.56, shaftRadius: 0.27, hubX: 0.6 } as const;
+export const GRID_FIN = { rootX: 0.85, width: 4.15, height: 4.8, depth: 0.66, shaftRadius: 0.32, hubX: 0.68 } as const;
 
-const RIM = 0.07;
-const CELL = 0.41;
-const WEB = 0.03;
+const RIM = 0.085;
+const CELL = 0.46;
+const WEB = 0.036;
 const KNEE = 0.24;
 const ROOT = 0.62;
 const TIP_CUT = 0.3;
@@ -94,16 +94,16 @@ export function gridFinLattice(m: Materials, material: Material): Group {
   hub.rotation.z = -Math.PI / 2;
   hub.add(
     mesh(
-      revolve([[0.12, hubX], [0.36, hubX], [0.36, hubX + 0.045], [0.3, hubX + 0.06], [0.255, rootX + 0.012], [0.12, rootX + 0.012]], { segments: 48 }),
+      revolve([[0.142, hubX], [0.427, hubX], [0.427, hubX + 0.053], [0.356, hubX + 0.071], [0.302, rootX + 0.012], [0.142, rootX + 0.012]], { segments: 48 }),
       m.castDark,
     ),
-    boltCircle(16, 0.33, 0.016, hubX + 0.047, m.bolt),
+    boltCircle(16, 0.391, 0.019, hubX + 0.055, m.bolt),
   );
   g.add(hub);
   // Gussets spread the shaft load along the root edge.
   for (const side of [1, -1]) {
-    for (const y of [-0.13, 0.13]) {
-      g.add(mesh(prism([[hubX + 0.075, side * 0.24], [rootX + 0.01, side * 0.92], [rootX + 0.01, side * 0.2]], y - 0.018, y + 0.018, { bevel: 0.004 }), material));
+    for (const y of [-0.154, 0.154]) {
+      g.add(mesh(prism([[hubX + 0.08, side * 0.285], [rootX + 0.01, side * 1.1], [rootX + 0.01, side * 0.24]], y - 0.018, y + 0.018, { bevel: 0.004 }), material));
     }
   }
   return g;
@@ -111,8 +111,31 @@ export function gridFinLattice(m: Materials, material: Material): Group {
 
 export function gridFinParts(m: Materials, material: Material = m.titanium): BakedPart[] {
   const g = gridFinLattice(m, material);
-  const shaft = revolve(ring(0.12, GRID_FIN.shaftRadius, -0.1, GRID_FIN.hubX - 0.01), { segments: 40 });
+  const shaft = revolve(ring(0.142, GRID_FIN.shaftRadius, -0.1, GRID_FIN.hubX - 0.01), { segments: 40 });
   shaft.rotateZ(-Math.PI / 2);
   g.add(mesh(shaft, m.machined));
   return bake(g);
+}
+
+/** How far below the fin shaft the tower arm bears on the catch point. */
+export const CATCH_DROP = 0.74;
+
+/**
+ * Forged shoulder under the root of a catch fin. x = 0 is the outer face of the hull and y = 0 the fin
+ * shaft. Its top stays 5 cm below the fin at full steering.
+ */
+export function catchPoint(m: Pick<Materials, "machined" | "titanium">): Group {
+  const g = new Group();
+  const across = (contour: readonly P2[], z: number, half: number) =>
+    prism(contour.map(([x, y]): P2 => [x, -y]), z - half, z + half, { bevel: Math.min(0.02, half * 0.3) }).rotateX(Math.PI / 2);
+  // Load block with a raised end stop, on a backing plate that follows the hull.
+  g.add(
+    mesh(across([[-0.02, -0.57], [0.6, -0.57], [0.6, -0.55], [0.72, -0.55], [0.72, -0.86], [0.62, -0.91], [-0.02, -0.91]], 0, 0.29), m.machined),
+    mesh(across([[-0.1, -0.5], [0.05, -0.5], [0.05, -1.72], [-0.1, -1.72]], 0, 0.44), m.titanium),
+  );
+  // Gussets carry the weight down into the doubler.
+  for (const z of [-0.22, 0, 0.22]) {
+    g.add(mesh(across([[0, -0.9], [0.6, -0.9], [0.5, -1.05], [0.06, -1.66], [0, -1.66]], z, 0.03), m.titanium));
+  }
+  return g;
 }

@@ -18,14 +18,14 @@ interface FlapSpec {
 
 export const FORWARD_FLAP: FlapSpec = {
   azimuth: degrees(112),
-  hinge: [112.3, 117.1],
+  hinge: [114, 118.8],
   planform: (l) => [[0, 0.02], [2.25, 0.02], [2.7, 0.75], [1.75, 3.55], [0.5, l - 0.02], [0, l - 0.02]],
   thickness: [0.17, 0.08],
 };
 
 export const AFT_FLAP: FlapSpec = {
-  azimuth: degrees(103),
-  hinge: [72.1, 80.7],
+  azimuth: degrees(90),
+  hinge: [73.4, 82],
   planform: (l) => [[0, 0.02], [3.45, 0.02], [3.9, 0.55], [3.9, 3.7], [1.15, l - 0.45], [0.5, l - 0.02], [0, l - 0.02]],
   thickness: [0.2, 0.1],
 };
