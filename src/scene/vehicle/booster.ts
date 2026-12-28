@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Matrix4, Quaternion, TorusGeometry, Vector3 } from "three";
 import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
-import { domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
+import { domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, stage, TAU, wall, type P2 } from "../kit";
 import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
@@ -41,27 +41,29 @@ const near = (phi: number, targets: readonly number[], reach: number) =>
   targets.some((t) => Math.abs(Math.atan2(Math.sin(phi - t), Math.cos(phi - t))) < reach);
 
 function chine(section: Section, phi: number, bottom: number, top: number, tapered: "top" | "bottom"): void {
-  const count = 16;
-  const run = tapered === "top" ? 4.2 : 0.8;
-  const stations = Array.from({ length: count + 1 }, (_, i) => {
-    // Stations crowd into the tapered end, where the section changes.
-    const along = tapered === "top" ? 1 - (1 - i / count) ** 2 : (i / count) ** 2;
-    const y = bottom + (top - bottom) * along;
-    const left = Math.min(1, (tapered === "top" ? top - y : y - bottom) / run);
-    const k = Math.max(0.04, Math.sqrt(1 - (1 - left) ** 2));
+  const nose = tapered === "top";
+  const run = nose ? 4.2 : top - bottom;
+  const stations = Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8;
+    const y = nose ? top - run * (1 - t) : bottom + run * t;
+    const k = nose ? 1 - t * t : stage(t, 0, 1);
     const w = 0.62 * (0.45 + 0.55 * k);
-    const h = 1.1 * k;
+    const h = 0.004 + 1.1 * k;
     const polygon: P2[] = [
-      [-w, -0.01],
-      ...Array.from({ length: 13 }, (_, j): P2 => {
-        const a = Math.PI * (1 - j / 12);
-        return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.62 * w, 0.004 + h * Math.sin(a) ** 0.62];
-      }),
-      [w, -0.01],
+      [-w, -0.01], [-w, 0.04 * h],
+      [-0.74 * w, 0.91 * h], [-0.56 * w, h],
+      [0.56 * w, h], [0.74 * w, 0.91 * h],
+      [w, 0.04 * h], [w, -0.01],
     ];
     return { polygon, map: onHull(phi, RADIUS, y) };
   });
-  section.at(phi, loft(stations), section.m.stringer, "outside");
+  if (nose) stations.unshift({ polygon: stations[0].polygon, map: onHull(phi, RADIUS, bottom) });
+  const panels = loft(stations);
+  // Both halves share the hull's weld stations, even where the sheet slopes into the skirt.
+  const uv = panels.getAttribute("uv");
+  const positions = panels.getAttribute("position");
+  for (let i = 0; i < uv.count; i++) uv.setY(i, positions.getY(i));
+  section.at(phi, panels, section.m.steel, "outside");
 }
 
 function aft(m: Materials): Section {

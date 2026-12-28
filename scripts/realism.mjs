@@ -8,6 +8,8 @@ const cutaway = (id) => ({ part: { id, placement: "isolated", display: "cutaway"
 const firing = { firing: true };
 const views = {
   stack: {},
+  chines: { state: { focus: "booster" }, camera: [7.6, 32, 7, 31, 57] },
+  fairings: { state: { focus: "booster" }, camera: [19, 186, 8, 84, 98] },
   hull: { camera: [77.8, 84, 9, 29, 38], bench: { flaps: 24 } },
   fins: { state: { focus: "booster" }, camera: [67, 12, 24, 39, 107] },
   cluster: { state: { tab: "mechanics", mechanics: { view: "cluster", cutaway: false } }, bench: firing },
