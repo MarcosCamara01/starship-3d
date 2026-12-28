@@ -336,17 +336,18 @@ function tpsMaps() {
   const tones = Array.from({ length: HEX_COLS * HEX_ROWS }, () => random());
   const toneOf = (i: number) => tones[i] ?? 0.5;
   const color = paint(W, H, TPS_PERIOD, SRGBColorSpace, (ctx, w, h) => {
-    ctx.fillStyle = "#0b0b0c";
+    // Black, wide gaps: the thermal overlay finds the joints by their darkness, also from far away.
+    ctx.fillStyle = "#020202";
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
       const t = toneOf(i);
       const v = 36 + t * 18 + (t > 0.95 ? 14 : 0);
       ctx.fillStyle = `rgb(${v},${v},${v + 1.5})`;
-      hexPath(ctx, x, y, side * 0.955);
-      ctx.fill();
-      ctx.strokeStyle = grey(150, 0.3);
-      ctx.lineWidth = 2;
       hexPath(ctx, x, y, side * 0.93);
+      ctx.fill();
+      ctx.strokeStyle = grey(110, 0.16);
+      ctx.lineWidth = 1.5;
+      hexPath(ctx, x, y, side * 0.905);
       ctx.stroke();
     });
     clouds(ctx, w, h, 41, 7, 0.18);
