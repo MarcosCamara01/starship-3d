@@ -19,7 +19,7 @@ await page.addStyleTag({
 await page.evaluate(async () => {
   const card = document.createElement("div");
   card.className = "og";
-  card.innerHTML = "<h1>Starship<br>Block 2<i>.</i></h1><p>Interactive 3D cutaway</p>";
+  card.innerHTML = "<h1>Starship<br>V3<i>.</i></h1><p>Interactive 3D cutaway</p>";
   document.querySelector(".app").append(card);
   window.__archive.store.setState({ part: { id: "raptor3", placement: "isolated", display: "cutaway" } });
   await document.fonts.ready;
