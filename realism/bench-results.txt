@@ -1,0 +1,43 @@
+Starship V3 rendering | Apple M5, Chromium ANGLE Metal
+5277 = before (1e196c5), 5278 = after (01204ca).
+Five alternating pairs, node scripts/perf.mjs on Vite dev, 1440x900 DPR 2.
+Each trial rotates the camera, draws 10 warmup and 60 measured frames and synchronizes via readPixels.
+Columns: median frame ms, p95 frame ms, draw calls. Each tuple is (median, minimum, maximum) over five trials.
+Changing machine load limits small comparisons. These are frame costs, not display refresh rates.
+
+5277 stack idle orbit (4.1, 3.0, 4.5) (5.6, 3.8, 6.6) (140.0, 140.0, 140.0)
+5277 booster firing (4.0, 3.4, 5.8) (5.8, 4.4, 8.1) (107.0, 107.0, 107.0)
+5277 exploded stack (6.7, 5.3, 8.1) (8.7, 7.1, 9.6) (452.0, 452.0, 452.0)
+5277 raptor cutaway firing (3.8, 2.7, 4.1) (5.8, 3.4, 6.6) (92.0, 92.0, 92.0)
+5277 raptor exploded firing (4.1, 3.0, 4.6) (6.2, 4.1, 6.3) (124.0, 124.0, 124.0)
+5277 cluster firing sweep (6.9, 5.5, 8.2) (8.5, 6.5, 10.0) (47.0, 47.0, 47.0)
+5277 pez (3.9, 3.2, 3.9) (6.0, 3.6, 6.4) (121.0, 121.0, 121.0)
+5278 stack idle orbit (4.2, 3.4, 4.3) (6.0, 4.1, 7.4) (142.0, 142.0, 142.0)
+5278 booster firing (4.0, 3.4, 6.9) (5.7, 3.8, 9.0) (108.0, 108.0, 108.0)
+5278 exploded stack (6.5, 5.2, 6.8) (8.5, 6.0, 9.0) (456.0, 456.0, 456.0)
+5278 raptor cutaway firing (4.0, 3.2, 5.5) (5.7, 4.5, 7.4) (93.0, 93.0, 93.0)
+5278 raptor exploded firing (5.4, 3.5, 5.8) (7.1, 5.0, 7.6) (126.0, 126.0, 126.0)
+5278 cluster firing sweep (8.3, 6.3, 10.2) (10.4, 7.1, 11.5) (48.0, 48.0, 48.0)
+5278 pez (4.3, 3.2, 6.1) (6.1, 4.1, 7.9) (121.0, 121.0, 121.0)
+
+Live rotation, 91 animation callbacks per state. One run per viewport and build.
+Desktop 1440x900 DPR 2 and emulated mobile 390x844 DPR 2 on the same Mac.
+Ready time is a single navigation to the dev hook, not a production loading benchmark.
+Before
+ready ms false 515.9000000953674
+false stack { fps: '60.0', draws: 91, power: 0, calls: 140 }
+false raptor3 { fps: '60.0', draws: 91, power: 1, calls: 92 }
+false cluster { fps: '60.0', draws: 91, power: 1, calls: 47 }
+ready ms true 473.90000009536743
+true stack { fps: '60.0', draws: 91, power: 0, calls: 140 }
+true raptor3 { fps: '60.0', draws: 91, power: 1, calls: 92 }
+true cluster { fps: '60.0', draws: 91, power: 1, calls: 47 }
+After
+ready ms false 711.7999999523163
+false stack { fps: '60.0', draws: 91, power: 0, calls: 142 }
+false raptor3 { fps: '60.0', draws: 91, power: 1, calls: 93 }
+false cluster { fps: '60.0', draws: 91, power: 1, calls: 48 }
+ready ms true 580.2999999523163
+true stack { fps: '60.0', draws: 91, power: 0, calls: 142 }
+true raptor3 { fps: '60.0', draws: 91, power: 1, calls: 93 }
+true cluster { fps: '60.0', draws: 91, power: 1, calls: 48 }
