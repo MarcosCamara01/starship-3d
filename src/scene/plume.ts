@@ -1,15 +1,16 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
+  CylinderGeometry,
   DynamicDrawUsage,
   Group,
   InstancedMesh,
+  Matrix4,
   NormalBlending,
   ShaderMaterial,
-  type Matrix4,
 } from "three";
-import { skipBounds, TAU } from "./kit";
+import type { Flame } from "../types";
+import { polar, skipBounds, TAU } from "./kit";
+
+type PlumeKind = "seaLevel" | "vacuum" | "vent";
 
 export interface PlumeOptions {
   exitRadius: number;
@@ -17,84 +18,153 @@ export interface PlumeOptions {
   length: number;
   /** Local y of the nozzle exit. */
   exitY: number;
-  /** Vacuum plumes flare out and show no shock diamonds. */
-  vacuum?: boolean;
+  /** A sea-level jet stays narrow and shows shock cells. In thin air it opens at once. A vent is a torn vacuum jet. */
+  kind?: PlumeKind;
   count?: number;
+  /** Radius of the whole bank of jets, for the light it throws. Default: one jet. */
+  spread?: number;
 }
 
+/** Radius of the enclosing cylinder, in exit radii. */
+const REACH = { seaLevel: 1.5, vacuum: 2.9, vent: 2.9 } as const;
+/** A crowd covers the screen many times over, so its jets take fewer samples and a cheaper turbulence. */
+const SAMPLES = { few: 6, many: 18 } as const;
+
 /**
- * Methalox exhaust for a LIGHT background. Additive glow vanishes on white, so this blends normally:
- * a violet mantle, a lavender core and Mach diamonds that stay readable on paper.
+ * Methalox exhaust for a LIGHT background. Additive glow vanishes on white, so this blends normally.
+ * Each jet is a cylinder whose pixels march through a round gas density: a blue-violet core, a lavender
+ * shear layer and, at sea level, Mach disks where the jet reconverges. Nothing in it is a surface.
  */
 export class Plume {
   readonly group = skipBounds(new Group());
+  readonly flame: Flame;
   private readonly material: ShaderMaterial;
   private readonly mesh: InstancedMesh;
 
-  constructor({ exitRadius, length, exitY, vacuum = false, count = 1 }: PlumeOptions) {
+  constructor({ exitRadius, length, exitY, kind = "seaLevel", count = 1, spread = exitRadius }: PlumeOptions) {
+    this.flame = { object: this.group, y: exitY, radius: spread, power: 0 };
+    const reach = REACH[kind];
     this.material = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: DoubleSide,
       blending: NormalBlending,
-      uniforms: { uPower: { value: 0 }, uTime: { value: 0 }, uVacuum: { value: vacuum ? 1 : 0 } },
+      // Jets in a crowd overlap, so each one carries less gas.
+      defines: { SAMPLES: count > 6 ? SAMPLES.few : SAMPLES.many, OPACITY: count > 6 ? "0.62" : "1.55", PALE: count > 6 ? "0.38" : "0.0", SHOCK: count > 6 ? "0.45" : "1.0", [kind.toUpperCase()]: 1, ...(kind === "seaLevel" && count > 6 && { CROWD: 1 }) },
+      uniforms: { uPower: { value: 0 }, uTime: { value: 0 } },
+      // Gas space: the jet leaves the exit at s = 0 and runs along +s; both s and the radius are in exit radii.
       vertexShader: /* glsl */ `
-        attribute float aShell;
-        uniform float uPower;
-        varying float vT;
-        varying float vShell;
-        varying float vAngle;
-        varying vec3 vN;
-        varying vec3 vView;
+        varying vec3 vGas;
+        varying vec3 vRay;
+        varying float vSeed;
         void main() {
-          vT = uv.y;
-          vShell = aShell;
-          vAngle = uv.x;
-          vec3 p = position;
-          p.y = ${exitY.toFixed(3)} + (p.y - ${exitY.toFixed(3)}) * (0.25 + 0.75 * uPower);
-          vec4 world = modelMatrix * instanceMatrix * vec4(p, 1.0);
-          vec4 mv = viewMatrix * world;
-          vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
-          vView = normalize(-mv.xyz);
-          gl_Position = projectionMatrix * mv;
+          mat4 toWorld = modelMatrix * instanceMatrix;
+          mat4 fromWorld = inverse(toWorld);
+          vec3 eye = (fromWorld * vec4(cameraPosition, 1.0)).xyz;
+          vec3 origin = vec3(0.0, ${exitY.toFixed(4)}, 0.0);
+          float unit = ${exitRadius.toFixed(4)};
+          vGas = (position - origin) / unit * vec3(1.0, -1.0, 1.0);
+          vRay = (position - eye) / unit * vec3(1.0, -1.0, 1.0);
+          vSeed = float(gl_InstanceID) * 7.31;
+          gl_Position = projectionMatrix * viewMatrix * toWorld * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
+        const float LENGTH = ${(length / exitRadius).toFixed(4)};
+        const float REACH = ${reach.toFixed(2)};
         uniform float uPower;
         uniform float uTime;
-        uniform float uVacuum;
-        varying float vT;
-        varying float vShell;
-        varying float vAngle;
-        varying vec3 vN;
-        varying vec3 vView;
-        float hash(float n) { return fract(sin(n) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          float n = i.x + i.y * 57.0;
-          return mix(mix(hash(n), hash(n + 1.0), f.x), mix(hash(n + 57.0), hash(n + 58.0), f.x), f.y);
+        varying vec3 vGas;
+        varying vec3 vRay;
+        varying float vSeed;
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
+            f.z);
+        }
+        float churn(vec3 p) {
+          #ifdef CROWD
+            return 0.5 + 0.25 * (sin(p.x * 2.3 + p.y * 1.7 + vSeed) + sin(p.z * 2.6 - p.y * 2.9));
+          #else
+            return noise(p + vSeed);
+          #endif
         }
         void main() {
-          float facing = abs(dot(normalize(vN), normalize(vView)));
-          float body = pow(facing, 1.4);
-          float ripple = noise(vec2(vAngle * 14.0, vT * 16.0 - uTime * 26.0));
-          float flicker = 0.92 + 0.08 * noise(vec2(uTime * 24.0, 3.0));
-          float fade = pow(1.0 - vT, 1.35) * smoothstep(0.0, 0.015, vT);
-          float cells = vT * 9.0;
-          float cell = fract(cells);
-          float radial = sqrt(max(0.0, 1.0 - facing * facing));
-          float shock = abs(cell - 0.5) * 2.4 + radial;
-          float diamond = (1.0 - smoothstep(0.52, 1.04, shock)) * exp(-vT * 2.2) * (1.0 - uVacuum);
-          vec3 mantle = mix(vec3(0.32, 0.38, 0.91), vec3(0.69, 0.60, 0.92), smoothstep(0.02, 0.45, vT));
-          vec3 core = mix(vec3(0.39, 0.46, 0.98), vec3(0.78, 0.67, 1.0), smoothstep(0.0, 0.7, vT));
-          vec3 colour = mix(core, mantle, vShell);
-          colour = mix(colour, vec3(0.92, 0.97, 1.0), clamp(diamond * (1.65 - vShell), 0.0, 1.0));
-          float alpha = mix(0.62, 0.24, vShell) * body * fade * (0.8 + 0.35 * ripple);
-          alpha += diamond * 0.72 * (1.0 - 0.6 * vShell) * body;
-          alpha *= mix(1.0, 0.5, uVacuum) * flicker * smoothstep(0.02, 0.35, uPower);
-          gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.92));
+          vec3 ray = normalize(vRay);
+          // Way out of the cylinder.
+          float a = dot(ray.xz, ray.xz);
+          float b = dot(vGas.xz, ray.xz);
+          float c = dot(vGas.xz, vGas.xz) - REACH * REACH;
+          float side = a > 1e-6 ? (-b + sqrt(max(0.0, b * b - a * c))) / a : 1e3;
+          float ends = abs(ray.y) > 1e-6 ? ((ray.y > 0.0 ? LENGTH : 0.0) - vGas.y) / ray.y : 1e3;
+          float path = max(0.0, min(side, ends));
+          float stride = path / float(SAMPLES);
+          float burn = 0.25 + 0.75 * uPower;
+          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          vec3 light = vec3(0.0);
+          float clear = 1.0;
+          for (int i = 0; i < SAMPLES; i++) {
+            vec3 p = vGas + ray * stride * (float(i) + dither);
+            float s = p.y / burn;
+            float t = s / LENGTH;
+            float r = length(p.xz);
+            #ifdef SEALEVEL
+              float eddy = churn(vec3(p.x * 2.1, s * 0.75 - uTime * 21.0, p.z * 2.1)) - 0.5;
+              // Pressure-matched cells: the jet necks in at every Mach disk, less and less downstream.
+              float cell = s / 2.35;
+              float phase = fract(cell) - 0.5;
+              float order = exp(-s * 0.085);
+              float edge = 0.93 + 0.09 * cos(6.2832 * phase) * -order + 0.42 * t + eddy * (0.1 + 0.5 * t);
+              float body = 1.0 - smoothstep(edge * 0.5, edge, r);
+              float density = body * (0.62 * exp(-t * 1.9) + 0.1);
+              // Mach disk, and the two shock cones that meet on it.
+              float disk = exp(-pow(phase / 0.11, 2.0) - pow(r / 0.3, 2.0));
+              float cone = exp(-pow((r - abs(phase) * 1.55) / 0.085, 2.0)) * body;
+              float shock = (disk * 1.7 + cone * 0.42) * order * SHOCK;
+              vec3 tint = mix(vec3(0.30, 0.36, 0.95), vec3(0.56, 0.46, 0.92), smoothstep(0.25, 1.0, r / edge));
+              tint = mix(tint, vec3(0.76, 0.66, 0.93), smoothstep(0.1, 0.75, t));
+              tint = mix(tint, vec3(0.82, 0.78, 0.99), PALE);
+              tint = mix(tint, vec3(0.92, 0.94, 1.0), clamp(shock * 1.5, 0.0, 1.0));
+              density = (density + shock * 0.85) * (0.86 + eddy * (0.25 + t));
+            #else
+              float grain = 1.6;
+              #ifdef VENT
+                grain = 2.6;
+              #endif
+              float eddy = churn(vec3(p.x * grain, s * 1.1 - uTime * 15.0, p.z * grain)) - 0.5;
+              float edge = 0.97 + 1.75 * (1.0 - exp(-1.5 * t)) + eddy * 0.45 * t;
+              float q = r / edge;
+              // Expansion thins the gas as the square of the width. The barrel shock leaves a brighter rim.
+              float thin = 1.0 / (edge * edge);
+              float density = (1.0 - smoothstep(0.62, 1.0, q)) * thin * 0.36 + exp(-pow((q - 0.8) / 0.1, 2.0)) * thin * 0.2;
+              vec3 tint = mix(vec3(0.27, 0.34, 0.93), vec3(0.62, 0.55, 0.93), smoothstep(0.0, 0.5, t));
+              tint = mix(tint, vec3(0.80, 0.80, 0.98), exp(-q * q * 9.0) * exp(-t * 6.0) * 0.6);
+              #ifdef VENT
+                density *= 0.75 + 1.5 * max(0.0, eddy);
+              #endif
+            #endif
+            density *= 1.0 - smoothstep(0.55, 1.0, t);
+            density *= smoothstep(0.0, 0.06, s);
+            float veil = exp(-density * stride * OPACITY);
+            light += clear * (1.0 - veil) * tint;
+            clear *= veil;
+          }
+          float alpha = 1.0 - clear;
+          if (alpha < 0.004) discard;
+          float flicker = 0.95 + 0.05 * noise(vec3(uTime * 19.0, vSeed, 0.0));
+          gl_FragColor = vec4(light / alpha, min(0.96, alpha) * flicker * smoothstep(0.02, 0.35, uPower));
         }`,
     });
-    this.mesh = new InstancedMesh(shells(exitRadius, length, exitY, vacuum, count > 6), this.material, count);
+    const radius = exitRadius * reach;
+    const hull = new CylinderGeometry(radius, radius, length, 20, 1).translate(0, exitY - length / 2, 0);
+    this.mesh = new InstancedMesh(hull, this.material, count);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10;
@@ -109,47 +179,20 @@ export class Plume {
   }
 
   update(power: number, time: number): void {
+    this.flame.power = power;
     this.mesh.visible = power > 0.01;
     this.material.uniforms.uPower!.value = power;
     this.material.uniforms.uTime!.value = time;
   }
 }
 
-/** Nested jet surfaces: a tight core with shock-cell waisting inside a wider mantle. */
-function shells(exitRadius: number, length: number, exitY: number, vacuum: boolean, coarse: boolean): BufferGeometry {
-  const RADIAL = coarse ? 14 : 28;
-  const AXIAL = coarse ? 45 : 60;
-  const position: number[] = [];
-  const normal: number[] = [];
-  const uv: number[] = [];
-  const shell: number[] = [];
-  const index: number[] = [];
-  for (const [id, scale] of [[0, 0.62], [0.5, 0.82], [1, 0.985]] as const) {
-    const base = position.length / 3;
-    for (let j = 0; j <= AXIAL; j++) {
-      const t = j / AXIAL;
-      const waist = vacuum ? 1 + t * 1.9 : 1 - 0.13 * Math.sin(Math.PI * t * 9) ** 2 * (1 - t) + t * 0.35 * id;
-      const r = exitRadius * scale * waist * (vacuum ? 1 : 1 - 0.4 * t * (1 - id));
-      for (let i = 0; i <= RADIAL; i++) {
-        const a = (i / RADIAL) * TAU;
-        position.push(Math.sin(a) * r, exitY + 0.02 - t * length, Math.cos(a) * r);
-        normal.push(Math.sin(a), 0, Math.cos(a));
-        uv.push(i / RADIAL, t);
-        shell.push(id);
-      }
-    }
-    for (let j = 0; j < AXIAL; j++) {
-      for (let i = 0; i < RADIAL; i++) {
-        const k = base + j * (RADIAL + 1) + i;
-        index.push(k, k + RADIAL + 1, k + 1, k + 1, k + RADIAL + 1, k + RADIAL + 2);
-      }
-    }
+/** Exhaust of the ship engines leaving through the open bays of the truss, one jet to a bay. */
+export function ventRing(count: number, y: number, start: number): Plume {
+  const vents = new Plume({ exitRadius: 0.42, exitY: 0, length: 5.2, kind: "vent", count });
+  const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.12);
+  for (let i = 0; i < count; i++) {
+    const phi = start + (i * TAU) / count;
+    vents.place(i, new Matrix4().makeRotationY(phi).multiply(outward).setPosition(polar(phi, 4.22, y)));
   }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
-  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
-  g.setAttribute("aShell", new BufferAttribute(new Float32Array(shell), 1));
-  g.setIndex(index);
-  return g;
+  return vents;
 }

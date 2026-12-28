@@ -17,7 +17,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { messagesFor } from "../i18n";
 import { Simulation } from "../simulation";
 import { useArchive, type ArchiveState } from "../store";
-import type { Assembly, AssemblyId, InteriorView, SimFrame } from "../types";
+import type { Assembly, AssemblyId, Flame, InteriorView, SimFrame } from "../types";
 import { resolveView, type CameraSpec, type ViewSpec } from "../viewSpec";
 import { createFullStack } from "./fullStack";
 import { ASSEMBLIES } from "./isolatedAssemblies";
@@ -27,6 +27,8 @@ import { StudioFloor, studioEnvironment } from "./studio";
 
 const FOV = 26;
 const CHASE = 5.5;
+/** Candela of the exhaust per square metre of burning area. */
+const FIRE = 3;
 
 interface CameraGoal {
   target: Vector3;
@@ -87,6 +89,8 @@ export class Viewer {
   private readonly labels: LabelLayer;
   private readonly hotspots: HotspotLayer;
   private readonly cabinLights: PointLight[];
+  /** One for each stage. Always in the scene, because adding a light recompiles every material. */
+  private readonly fireLights = [new PointLight("#9d97ff", 0, 1, 2), new PointLight("#9d97ff", 0, 1, 2)];
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly listeners = new Set<(frame: SimFrame) => void>();
   private readonly resizer: ResizeObserver;
@@ -124,7 +128,7 @@ export class Viewer {
 
     this.scene.environment = studioEnvironment(this.renderer);
     this.floor = new StudioFloor(small ? 1024 : 2048);
-    this.scene.add(this.floor.group, this.vehicle.root);
+    this.scene.add(this.floor.group, this.vehicle.root, ...this.fireLights);
     this.cabinLights = [
       [0, 111.3, -2.5],
       [0, 102, -1],
@@ -445,6 +449,20 @@ export class Viewer {
     this.camera.setViewOffset(width, height, this.offset.x, this.offset.y, width, height);
   }
 
+  /** Exhaust is a wide source. Its nearest edge lights what the camera sees, so the lamp stands on that side. */
+  private glow(flames: readonly Flame[]): void {
+    this.fireLights.forEach((light, i) => {
+      const flame = flames[i];
+      light.intensity = flame ? flame.power * flame.radius ** 2 * FIRE : 0;
+      if (!flame || light.intensity === 0) return;
+      const { radius } = flame;
+      flame.object.localToWorld(light.position.set(0, flame.y, 0));
+      const side = Math.atan2(this.camera.position.x - light.position.x, this.camera.position.z - light.position.z);
+      light.position.add(new Vector3(Math.sin(side) * radius * 1.15, -radius * 0.55, Math.cos(side) * radius * 1.15));
+      light.distance = radius * 7;
+    });
+  }
+
   /* ---------- Loop ---------- */
 
   private readonly tick = (now: number) => {
@@ -497,8 +515,11 @@ export class Viewer {
     this.poseSignature = pose;
     this.cameraSignature = camera;
 
+    // The ship's own exhaust burns far above the floor while the booster stands below it.
+    const grounded = this.view.stage.kind === "assembly" ? frame.power : frame.boosterPlume || (this.view.pose.boosterPlume ? 0 : frame.shipPlume);
     const plume = Math.max(frame.shipPlume, frame.boosterPlume, this.view.stage.kind === "assembly" ? frame.power : 0);
-    this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
+    this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)), inside ? 0 : grounded);
+    this.glow(live.flames ?? []);
     this.renderer.render(this.scene, this.camera);
 
     const { width, height } = this.size;

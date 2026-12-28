@@ -1,5 +1,5 @@
 import { Group, Matrix4, type Vector3 } from "three";
-import type { EngineGroup, SimFrame } from "../../types";
+import type { EngineGroup, Flame, SimFrame } from "../../types";
 import { engineMatrix, Instances, polar, TAU, type BakedPart } from "../kit";
 import type { Plume } from "../plume";
 
@@ -30,6 +30,7 @@ export function seats({ count, radius, y, phase = 0, gimbals, group }: SeatRing)
 /** Identical engines with their exhaust, posed from one gimbal command. */
 export class EngineBank {
   readonly group = new Group();
+  readonly flame: Flame;
   private readonly engines: Instances;
   private readonly matrix = new Matrix4();
   private readonly stretch = new Matrix4();
@@ -44,6 +45,9 @@ export class EngineBank {
   ) {
     this.engines = new Instances(parts, seats.length);
     this.group.add(this.engines.group, plume.group);
+    this.flame = plume.flame;
+    // The jets are posed one by one, at the height of their seats.
+    this.flame.y = (seats[0]?.position.y ?? 0) + exitY;
   }
 
   /** `drop` lowers the bank in the exploded view; `reach` shortens the exhaust when something is below it. */

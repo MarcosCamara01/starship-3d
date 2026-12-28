@@ -88,6 +88,7 @@ export function createRvac(m: Materials): Assembly {
   return {
     root: x.root,
     labels: callouts.labels,
+    flames: x.flames,
     focus: { rvac: [x.root] },
     view: { azimuth: 28, elevation: 10 },
     update(frame) {

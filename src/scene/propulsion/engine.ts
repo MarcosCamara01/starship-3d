@@ -1,7 +1,7 @@
 import { Group, Quaternion, Vector3, type Object3D } from "three";
 import { RAPTOR, RVAC } from "../../dimensions";
 import { CH4_SPEED_RATIO } from "../../simulation";
-import type { SimFrame } from "../../types";
+import type { Flame, SimFrame } from "../../types";
 import { clamp01, pipe, rod, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
@@ -50,6 +50,7 @@ interface EngineModel {
   coolant: Object3D;
   coolantReturn: Object3D;
   actuators: Actuator[];
+  flames: readonly Flame[];
   update(frame: SimFrame): void;
 }
 
@@ -112,7 +113,7 @@ export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, stee
     exitRadius: (vacuum ? RVAC.exitRadius : RAPTOR.exitRadius) - 0.03,
     length: vacuum ? 4.4 : 3.4,
     exitY: vacuum ? -RVAC.length : RAPTOR.y.exit,
-    vacuum,
+    kind,
   });
   plume.place(0, engine.matrix.identity());
   engine.add(plume.group);
@@ -133,6 +134,7 @@ export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, stee
     coolant,
     coolantReturn,
     actuators,
+    flames: [plume.flame],
     update(f) {
       travel.update(f.explode);
       foundry.heat.value = f.power * (0.16 - 0.08 * f.explode);

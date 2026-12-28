@@ -1,8 +1,8 @@
-import { Group, Matrix4 } from "three";
+import { Group } from "three";
 import { SECTION_SPAN, sectionLift } from "../dimensions";
-import { SECTION_IDS, type LabelAnchor, type SectionId, type SimFrame, type VehicleAnchor } from "../types";
-import { polar, stage, TAU } from "./kit";
-import { Plume } from "./plume";
+import { SECTION_IDS, type Flame, type LabelAnchor, type SectionId, type SimFrame, type VehicleAnchor } from "../types";
+import { stage, TAU } from "./kit";
+import { ventRing } from "./plume";
 import type { Materials } from "./materials";
 import { createAnchors, createLabels } from "./vehicle/anchors";
 import { createBooster, TRUSS_BAYS } from "./vehicle/booster";
@@ -12,6 +12,7 @@ export interface FullStack {
   root: Group;
   anchors: VehicleAnchor[];
   labels: LabelAnchor[];
+  flames: readonly Flame[];
   setSections(visible: readonly SectionId[]): void;
   update(frame: SimFrame): void;
 }
@@ -34,13 +35,7 @@ export function createFullStack(m: Materials): FullStack {
     return found;
   };
   const ring = find("hotStage").group;
-  const vents = new Plume({ exitRadius: 0.42, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
-  const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.12);
-  for (let i = 0; i < TRUSS_BAYS; i++) {
-    const phi = ((i + 0.5) * TAU) / TRUSS_BAYS;
-    const origin = polar(phi, 4.22, SECTION_SPAN.hotStage[0] + 1.05);
-    vents.place(i, new Matrix4().makeRotationY(phi).multiply(outward).setPosition(origin));
-  }
+  const vents = ventRing(TRUSS_BAYS, SECTION_SPAN.hotStage[0] + 1.05, TAU / TRUSS_BAYS / 2);
   ring.add(vents.group);
   let stacked = true;
 
@@ -48,6 +43,7 @@ export function createFullStack(m: Materials): FullStack {
     root,
     anchors: createAnchors(find, ship),
     labels: createLabels(find, ship, booster),
+    flames: [booster.flame, ship.flame],
     setSections(visible) {
       stacked = visible.includes("hotStage") && visible.includes("shipAft");
       SECTION_IDS.forEach((id, i) => {

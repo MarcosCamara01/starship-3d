@@ -67,6 +67,7 @@ export function createRaptor3(m: Materials): Assembly {
   return {
     root: x.root,
     labels: callouts.labels,
+    flames: x.flames,
     focus: {
       turbopump: [lox.pump, lox.rotor, lox.turbine, ch4.pump, ch4.firstStage, ch4.secondStage, ch4.turbine],
       preburners: [lox.core, lox.preburner, lox.stator, ch4.core, ch4.preburner, ch4.stator],

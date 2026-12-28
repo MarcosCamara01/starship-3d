@@ -359,7 +359,7 @@ async function review() {
     const { vehicle } = window.__archive.viewer;
     const counts = {};
     vehicle.root.traverseVisible((o) => {
-      if (!o.isInstancedMesh || !o.geometry.hasAttribute("aShell")) return;
+      if (!o.isInstancedMesh || !o.material.uniforms?.uPower) return;
       const matrix = o.matrix.clone();
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, matrix);

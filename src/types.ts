@@ -117,6 +117,16 @@ export interface LabelAnchor {
   normal?: Vector3;
 }
 
+/** Burning exhaust as a light source, posed by its model. */
+export interface Flame {
+  object: Object3D;
+  /** Height of the nozzle exits in the object's space. */
+  y: number;
+  /** Radius of everything that burns, metres. */
+  radius: number;
+  power: number;
+}
+
 export interface Assembly {
   root: Group;
   labels: LabelAnchor[];
@@ -129,6 +139,7 @@ export interface Assembly {
   cutawayView?: { azimuth: number; elevation: number };
   /** Moves with frame.time even when nothing else changes. */
   animated?: true;
+  flames?: readonly Flame[];
 }
 
 /** Where a catalogue part lives on the full vehicle. Position is local to `object`. */
