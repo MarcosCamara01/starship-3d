@@ -58,7 +58,7 @@
   --bench: 320px;
   --thumb: 10px;
   /* The masthead is an occluder: past 32% of the window the camera re-aims around it. */
-  --h1: clamp(19px, 2.1vw, 28px);
+  --h1: clamp(24px, 4.7vw - 20px, 52px);
 }
 
 /* ---------- Base ---------- */
@@ -79,11 +79,10 @@ h2:focus { outline: none; }
 ::selection { background: var(--signal); color: var(--on-signal); }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
 /* Cells that sit flush inside a bordered panel keep their ring on the inside of the hairline. */
-:is(.icon-button, .tabs button, .segmented button, .fire, .quiet, .chip, .plate, .home, .part-row):focus-visible { outline-offset: -3px; }
+:is(.icon-button, .tabs button, .segmented button, .fire, .quiet, .chip, .plate, .part-row):focus-visible { outline-offset: -3px; }
 
 .display,
 .masthead h1,
-.home b,
 .bench h2,
 .heading,
 .sheet h2,
@@ -184,16 +183,12 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 /* ---------- Header ---------- */
 
 .header { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; padding: var(--edge-top) var(--edge-right) 0 var(--edge-left); pointer-events: none; }
-.masthead { display: flex; align-items: stretch; min-height: 42px; }
-.home { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 8px; flex: none; padding: 0 10px; background: var(--inv); color: var(--inv-ink); text-decoration: none; }
-.home::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--signal); transform: scaleY(0); transform-origin: bottom; transition: transform var(--t-exit) var(--ease-out-expo); }
-.home .icon { width: 16px; height: 16px; transition: translate var(--t-exit) var(--ease-out-expo); }
-.home b { font-size: 20px; line-height: 1; letter-spacing: 0.01em; }
-.masthead-main { display: grid; align-content: center; padding: 9px 5px 9px 11px; }
+.masthead { display: grid; align-content: center; min-height: 42px; padding: 9px 5px 9px 13px; }
 .masthead-title { display: flex; align-items: center; gap: 2px; }
 .masthead h1 { font-size: var(--h1); line-height: 0.92; }
 .masthead p { color: var(--sub); font: 400 11px/15px var(--mono); white-space: nowrap; }
-.split-line { display: block; overflow: hidden; padding-top: 0.26em; margin-top: -0.26em; }
+.split-line { display: inline-block; vertical-align: top; overflow: hidden; padding-top: 0.26em; margin-top: -0.26em; }
+.split-line + .split-line { margin-left: 0.22em; }
 .split-char, .split-dot { display: inline-block; }
 .split-dot { color: var(--signal); }
 .info-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; color: var(--sub); }
@@ -389,8 +384,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .segmented button:not([aria-pressed="true"]):hover::before, .chip:not([aria-pressed="true"]):hover::before, .tabs button:not([aria-current]):hover::before { transform: scaleX(1); opacity: 0.08; transition-duration: var(--t-hover); }
   .quiet:hover > span { background-size: 100% 2px; transition-duration: var(--t-hover); }
   .fire:hover .icon { color: var(--on-signal); }
-  .fire:hover::before, .home:hover::before { transform: scaleY(1); transition-duration: var(--t-hover); }
-  .home:hover .icon { translate: -4px 0; transition-duration: var(--t-hover); }
+  .fire:hover::before { transform: scaleY(1); transition-duration: var(--t-hover); }
   .plate:hover::after, .part-row:hover::after { transform: scaleX(1); transition-duration: 400ms; }
   .part-row:hover .row-body { transform: translateX(6px); transition-duration: var(--t-hover); }
   .part-row:hover .icon { opacity: 1; translate: 0 0; transition-duration: 200ms, var(--t-hover); }
@@ -403,7 +397,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 /* Touch: the same feedback, fast enough to land while the finger is down. */
 @media (hover: none) {
   .fire:active .icon { color: var(--on-signal); }
-  .fire:active::before, .home:active::before { transform: scaleY(1); transition-duration: 200ms; }
+  .fire:active::before { transform: scaleY(1); transition-duration: 200ms; }
   .plate:active::after, .part-row:active::after { transform: scaleX(1); transition-duration: 200ms; }
   .part-row:active .row-body { transform: translateX(6px); transition-duration: 200ms; }
 }
@@ -451,18 +445,22 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 
 /* ---------- Narrow desktop ---------- */
 
-@media (min-width: 761px) and (max-width: 1100px) {
-  :root { --sheet: 350px; --bench: 300px; }
-  .readouts > div { padding-inline: 9px; }
-  .strip .readouts dd { font-size: 13px; line-height: 17px; }
-  .dock.is-beside .tabs button { padding: 0 6px; font-size: clamp(12px, 1.45vw, 16px); }
+@media (min-width: 761px) and (max-width: 1240px) {
   /* Beside a panel the tabs reach the left edge, so the legend sits above them. */
   .dock.is-beside ~ .legend, .legend:has(~ .dock.is-beside) { bottom: calc(var(--edge-bottom) + 56px); }
 }
 
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* French and German telemetry is the widest, and the title has to clear it. */
+  :root { --sheet: 350px; --bench: 300px; --h1: clamp(22px, 4vw - 14px, 30px); }
+  .readouts > div { padding-inline: 9px; }
+  .strip .readouts dd { font-size: 13px; line-height: 17px; }
+  .dock.is-beside .tabs button { padding: 0 6px; font-size: clamp(12px, 1.45vw, 16px); }
+}
+
 /* An upright tablet. The strip no longer fits between the header cards, nor the legend beside the dock. */
 @media (min-width: 761px) and (max-width: 900px) and (min-height: 521px) {
-  .strip, .strip.is-shown { left: var(--edge-left); top: calc(var(--edge-top) + 102px); transform: none; }
+  .strip, .strip.is-shown { left: var(--edge-left); top: calc(var(--edge-top) + 74px); transform: none; }
   .legend, .dock.is-beside ~ .legend, .legend:has(~ .dock.is-beside) { bottom: calc(var(--edge-bottom) + 112px); }
 }
 
@@ -472,35 +470,26 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .bar:has(.slider + .switch) .bar-break { flex: 0 0 100%; height: 1px; margin: 0; }
 }
 
-/* One display line fits beside the strip, and inside the camera's 32%, only on a wide window. */
-@media (min-width: 1420px) {
-  :root { --h1: clamp(28px, 2.95vw, 44px); }
-  .masthead h1 .split-line { display: inline-block; vertical-align: top; }
-  .masthead h1 .split-line + .split-line { margin-left: 0.22em; }
-}
-
 /* ---------- Phone ---------- */
 
 @media (width <= 760px) and (aspect-ratio <= 4/3) {
-  :root { --gap: 10px; --h1: clamp(15px, 4.8vw, 21px); }
+  :root { --gap: 10px; --h1: clamp(24px, 7.6vw, 31px); }
+  .split-line { display: block; }
+  .split-line + .split-line { margin-left: 0; }
   /* One bar instead of two floating cards. */
   .header::before { content: ""; position: absolute; inset: var(--edge-top) var(--edge-right) auto var(--edge-left); height: 70px; background: var(--surface); border: 1px solid var(--soft); pointer-events: auto; }
   .header .masthead, .header .tools { position: relative; background: none; border: 0; }
-  .header .masthead { height: 70px; padding: 1px 0 1px 1px; }
+  .header .masthead { height: 70px; padding: 0 0 0 12px; }
   .header .tools { align-self: stretch; height: 70px; padding: 15px 1px 15px 0; }
   .header.is-firing { min-height: calc(var(--edge-top) + 116px); }
   .header.has-part { align-items: center; }
   .header.has-part::before { height: 44px; }
   .header.has-part .masthead { height: 44px; }
   .header.has-part .tools { height: 44px; padding: 2px 1px 2px 0; }
-  /* The bar has room for the mark, the title and five tools, not for the subtitle. */
   .masthead p { display: none; }
-  /* In the part view the sheet owns the screen, so the 44px bar keeps the mark alone. */
-  .has-part .masthead-main { display: none; }
-  .home { gap: 6px; padding: 0 9px; }
-  .home .icon { width: 14px; height: 14px; }
-  .home b { font-size: 16px; }
-  .masthead-main { padding: 0 4px 0 8px; }
+  .has-part .masthead h1 { font-size: clamp(20px, 5.7vw, 24px); white-space: nowrap; }
+  .has-part .split-line { display: inline-block; }
+  .has-part .split-line + .split-line { margin-left: 0.22em; }
   .header .icon-button { width: 36px; }
   .info-button { width: 28px; height: 28px; margin: 0; }
   .info-button .icon { width: 16px; height: 16px; }
@@ -598,11 +587,10 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 @media (width > 760px) and (height <= 520px), (width <= 760px) and (aspect-ratio > 4/3) {
   /* The title keeps both lines here: one line would reach across the telemetry strip. */
   :root { --gap: 10px; --h1: 17px; }
+  .split-line { display: block; }
+  .split-line + .split-line { margin-left: 0; }
   .masthead p { display: none; }
-  .masthead-main { padding: 5px 4px 5px 10px; }
-  .home { gap: 6px; padding: 0 10px; }
-  .home .icon { width: 14px; height: 14px; }
-  .home b { font-size: 17px; }
+  .masthead { padding: 4px 4px 4px 10px; }
   .info-button { width: 30px; height: 30px; margin: 0; }
   .info-button .icon { width: 17px; height: 17px; }
   .camera { gap: 6px; }
@@ -633,10 +621,11 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   :root { --sheet: 290px; --bench: 270px; }
   .sheet-index { width: 40px; padding: 0; }
   .sheet-index span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
-  /* Firing, the strip takes the top row, so the masthead shrinks to the mark. */
-  .is-firing .masthead-main { display: none; }
+  /* Firing, the strip takes the top row, so the masthead shrinks to the title. */
+  .is-firing .masthead { padding-right: 10px; }
+  .is-firing .info-button { display: none; }
   .camera { top: calc(var(--edge-top) + 52px); transform: none; }
-  .strip, .strip.is-shown { left: calc(var(--edge-left) + 76px); transform: none; }
+  .strip, .strip.is-shown { left: calc(var(--edge-left) + 90px); transform: none; }
   .fire { min-width: 0; padding: 0 10px; }
   .bar .switch { gap: 6px; padding: 0 7px; font-size: 12px; }
   .bar .quiet { gap: 2px; padding: 0 5px; font-size: 14px; }
@@ -653,13 +642,9 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .bench h2 { font-size: 18px; }
   .bench-head .quiet { padding: 0 8px; font-size: 12px; }
   .dock { gap: 6px; }
-  .strip, .strip.is-shown { left: calc(var(--edge-left) + 58px); }
   .strip .readouts > div { padding-inline: 3px; }
   .strip .readouts dt { font-size: 10px; }
   .strip .readouts dd, .strip .readouts dt { letter-spacing: 0; }
-  .home { gap: 5px; padding: 0 7px; }
-  .home .icon { width: 13px; height: 13px; }
-  .home b { font-size: 14px; }
   .camera { grid-auto-flow: column; align-items: start; }
   .legend, .dock.is-beside ~ .legend, .legend:has(~ .dock.is-beside) { left: calc(var(--edge-left) + 106px); }
   .bar .switch, .bar .quiet, .bar .segmented button, .tabs button, .fire { font-size: 14px; letter-spacing: 0.01em; }
@@ -669,13 +654,13 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 
 /* ---------- Keyboard and reduced motion ---------- */
 
-[data-input="keyboard"] :is(.sheet-panel, .dock, .bar, .bench-side, .strip, .dialog, .switch-track, .switch-knob, .tabs button, .tabs button::before, .tabs button::after, .segmented button, .segmented button::before, .chip, .chip::before, .fire, .fire::before, .home, .home::before, .plate, .plate::after, .part-row, .part-row::after) { transition-duration: 0s; }
+[data-input="keyboard"] :is(.sheet-panel, .dock, .bar, .bench-side, .strip, .dialog, .switch-track, .switch-knob, .tabs button, .tabs button::before, .tabs button::after, .segmented button, .segmented button::before, .chip, .chip::before, .fire, .fire::before, .plate, .plate::after, .part-row, .part-row::after) { transition-duration: 0s; }
 [data-input="keyboard"] .dialog::backdrop { transition-duration: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
   .icon-button, .fire, .quiet, .chip, .plate, .part-row, .segmented button, .tabs button { transition: background-color var(--t-exit) ease, color var(--t-exit) ease; }
   :is(.icon-button, .quiet, .chip, .plate, .segmented button, .tabs button):active { transform: none; }
-  :is(.fire, .home)::before, :is(.plate, .part-row)::after, .row-body, .part-row .icon, .quiet > span, .home .icon { transition: none; }
+  .fire::before, :is(.plate, .part-row)::after, .row-body, .part-row .icon, .quiet > span { transition: none; }
   .link:hover { animation: none; }
   .segmented button::before, .tabs button::before, .chip::before { transition: none; }
   .switch-knob { transition: none; }

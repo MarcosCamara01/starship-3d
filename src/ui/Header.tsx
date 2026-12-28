@@ -5,7 +5,6 @@ import { useArchive } from "../store";
 import { IconButton } from "./controls";
 import { resolveView } from "../viewSpec";
 import { enginesInView, useOccluder, usePhone, useText } from "./hooks";
-import { Icon } from "./icons";
 import { Readouts } from "./telemetry";
 
 const TITLE = ["Starship", "Block 2"];
@@ -90,7 +89,6 @@ function FullscreenButton() {
 export function Header() {
   const { ui } = useText();
   const part = useArchive((s) => s.part);
-  const audio = useArchive((s) => s.audio);
   const setOverlay = useArchive((s) => s.setOverlay);
   const burning = useArchive((s) => s.bench.firing && enginesInView(s, { ship: resolveView(s).pose.shipPlume, centerOnly: false }).count > 0);
   const phone = usePhone();
@@ -105,17 +103,11 @@ export function Header() {
   return (
     <header className={`header${part ? " has-part" : ""}${showStrip ? " is-firing" : ""}`} {...bar}>
       <div className="card masthead" {...masthead}>
-        <a className="home" href="https://www.marcoscamara.com" aria-label={ui.backToSite}>
-          <Icon name="back" />
-          <b>MPC</b>
-        </a>
-        <div className="masthead-main">
-          <div className="masthead-title">
-            <SplitTitle />
-            <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
-          </div>
-          <p>Ship + Super Heavy · 123 m</p>
+        <div className="masthead-title">
+          <SplitTitle />
+          <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
         </div>
+        <p>Ship + Super Heavy · 123 m</p>
       </div>
 
       <div className={`card strip${showStrip ? " is-shown" : ""}`} aria-hidden={!showStrip} {...strip}>
@@ -124,13 +116,6 @@ export function Header() {
 
       <div className="card tools" {...tools}>
         <IconButton label={ui.partsIndex} shortcut="I" icon="index" tip="below" onClick={() => setOverlay("index")} />
-        <IconButton
-          label={ui.audio}
-          icon={audio ? "soundOn" : "soundOff"}
-          tip="below"
-          pressed={audio}
-          onClick={() => useArchive.setState({ audio: !audio })}
-        />
         <IconButton label={ui.help} shortcut="?" icon="help" tip="below" onClick={() => setOverlay("help")} />
         <LanguageSelect />
         <FullscreenButton />

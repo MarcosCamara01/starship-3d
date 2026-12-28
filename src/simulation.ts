@@ -78,7 +78,7 @@ const approach = (from: number, to: number, rate: number, dt: number) => {
   return Math.abs(next - to) < 1e-4 ? to : next;
 };
 
-/** The one clock. Every moving thing, the telemetry and the sound read from here. */
+/** The one clock. Every moving thing and the telemetry read from here. */
 export class Simulation {
   /** Set while a hand is on the shaft slider. The burn goes on; only the drawn shaft waits. */
   shaftHeld = false;

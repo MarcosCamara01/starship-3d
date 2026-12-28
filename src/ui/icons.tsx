@@ -2,21 +2,8 @@ import type { ReactNode } from "react";
 import type { PartId } from "../types";
 
 /** Square caps and miter joins at stroke 2, so the glyphs read as cut, not drawn. */
-const SPEAKER = "M3.5 8h3L10 4.5v11L6.5 12h-3z";
 const UI = {
   index: <path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z" fill="currentColor" stroke="none" />,
-  soundOn: (
-    <>
-      <path d={SPEAKER} fill="currentColor" stroke="none" />
-      <path d="M12.75 7.5a3.5 3.5 0 0 1 0 5M15 5.25a6.7 6.7 0 0 1 0 9.5" />
-    </>
-  ),
-  soundOff: (
-    <>
-      <path d={SPEAKER} fill="currentColor" stroke="none" />
-      <path d="m13 8 4 4M17 8l-4 4" />
-    </>
-  ),
   help: <path d="M7 7.25a3 3 0 1 1 3 3V12.5M10 15.5v.01" />,
   expand: <path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" />,
   contract: <path d="M7.5 3.5v4h-4M16.5 7.5h-4v-4M12.5 16.5v-4h4M3.5 12.5h4v4" />,
@@ -36,7 +23,6 @@ const UI = {
   close: <path d="m5 5 10 10M15 5 5 15" />,
   previous: <path d="m12 4.5-5.5 5.5 5.5 5.5" />,
   next: <path d="m8 4.5 5.5 5.5L8 15.5" />,
-  back: <path d="M17 10H4M9 5l-5 5 5 5" />,
   search: (
     <>
       <circle cx="9" cy="9" r="5.25" />

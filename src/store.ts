@@ -39,7 +39,6 @@ export interface ArchiveState {
   overlay: Overlay | null;
   hotspots: boolean;
   labels: boolean;
-  audio: boolean;
   engineGroup: EngineGroup;
   bench: BenchControls;
 
@@ -85,7 +84,6 @@ export const useArchive = create<ArchiveState>()((set) => ({
   overlay: null,
   hotspots: true,
   labels: false,
-  audio: false,
   engineGroup: "all",
   bench: REST,
 

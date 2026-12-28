@@ -51,7 +51,6 @@ export const es: Messages = {
     openPlateTitled: (number, title) => `Abrir ficha ${number}, ${title}`,
 
     language: "Idioma",
-    audio: "Sonido",
     fullscreen: "Pantalla completa",
     exitFullscreen: "Salir de pantalla completa",
     close: "Cerrar",
@@ -119,7 +118,6 @@ export const es: Messages = {
     fireOrCutOff: "Encender o apagar",
     previousOrNextPart: "Pieza anterior o siguiente",
 
-    backToSite: "Volver a marcoscamara.com",
     about: "Sobre este modelo",
     aboutIntro: (plates) =>
       `Modelo 3D interactivo de Starship en sección. Cada una de sus ${plates} fichas permite ver una pieza en sección, en despiece o en marcha.`,

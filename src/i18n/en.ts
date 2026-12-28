@@ -202,7 +202,6 @@ export const en = {
     openPlateTitled: (number: string, title: string) => `Open plate ${number}, ${title}`,
 
     language: "Language",
-    audio: "Audio",
     fullscreen: "Fullscreen",
     exitFullscreen: "Exit fullscreen",
     close: "Close",
@@ -270,7 +269,6 @@ export const en = {
     fireOrCutOff: "Fire or cut off",
     previousOrNextPart: "Previous or next part",
 
-    backToSite: "Back to marcoscamara.com",
     about: "About this model",
     aboutIntro: (plates: number) =>
       `An interactive 3D cutaway of Starship. Open any of its ${plates} plates to section a part, take it apart or run it.`,

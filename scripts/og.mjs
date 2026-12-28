@@ -12,7 +12,6 @@ await page.addStyleTag({
     .app > :not(.viewport, .og) { display: none !important; }
     .viewport { left: 560px !important; transform: translateX(76px); }
     .og { position: absolute; inset: 0; padding: 56px 64px; color: #111; }
-    .og b { display: block; font: 900 40px/1 Archivo, sans-serif; font-stretch: 62%; }
     .og h1 { position: absolute; left: 64px; bottom: 116px; margin: 0; font: 900 208px/0.86 Archivo, sans-serif; font-stretch: 62%; letter-spacing: -0.005em; text-transform: uppercase; }
     .og i { color: #d42a14; font-style: normal; }
     .og p { position: absolute; left: 64px; bottom: 56px; margin: 0; font: 700 24px/1 "Work Sans", sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }`,
@@ -20,7 +19,7 @@ await page.addStyleTag({
 await page.evaluate(async () => {
   const card = document.createElement("div");
   card.className = "og";
-  card.innerHTML = "<b>MPC</b><h1>Starship<br>Block 2<i>.</i></h1><p>Interactive 3D cutaway</p>";
+  card.innerHTML = "<h1>Starship<br>Block 2<i>.</i></h1><p>Interactive 3D cutaway</p>";
   document.querySelector(".app").append(card);
   window.__archive.store.setState({ part: { id: "raptor3", placement: "isolated", display: "cutaway" } });
   await document.fonts.ready;

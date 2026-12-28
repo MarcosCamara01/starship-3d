@@ -108,7 +108,7 @@ async function camera() {
 
 /** Every size and view, at rest and under the worst case: engines on and the thermal legend up. */
 async function panels(lang = "en") {
-  const sizes = [[390, 844], [360, 640], [568, 320], [640, 360], [740, 360], [844, 390], [768, 1024], [1024, 700]];
+  const sizes = [[390, 844], [360, 640], [568, 320], [640, 360], [740, 360], [844, 390], [768, 1024], [1024, 700], [1101, 700]];
   // Tabs by position, so the walk works in any language.
   const tab = (id) => (page) => page.locator(".tabs button").nth(["exterior", "interior", "mechanics", "exploded", "controls"].indexOf(id)).click();
   const assembly = (n) => async (page) => {

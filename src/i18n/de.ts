@@ -52,7 +52,6 @@ export const de: Messages = {
     openPlateTitled: (number, title) => `Tafel ${number} öffnen, ${title}`,
 
     language: "Sprache",
-    audio: "Ton",
     fullscreen: "Vollbild",
     exitFullscreen: "Vollbild beenden",
     close: "Schließen",
@@ -120,7 +119,6 @@ export const de: Messages = {
     fireOrCutOff: "Zünden oder abschalten",
     previousOrNextPart: "Voriges oder nächstes Bauteil",
 
-    backToSite: "Zurück zu marcoscamara.com",
     about: "Über dieses Modell",
     aboutIntro: (plates) =>
       `Ein interaktives 3D-Schnittmodell des Starship. Auf jeder der ${plates} Tafeln lässt sich ein Bauteil aufschneiden, zerlegen oder in Betrieb setzen.`,

@@ -52,7 +52,6 @@ export const fr: Messages = {
     openPlateTitled: (number, title) => `Ouvrir la fiche ${number}, ${title}`,
 
     language: "Langue",
-    audio: "Son",
     fullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
     close: "Fermer",
@@ -120,7 +119,6 @@ export const fr: Messages = {
     fireOrCutOff: "Mise à feu ou coupure",
     previousOrNextPart: "Pièce précédente ou suivante",
 
-    backToSite: "Retour à marcoscamara.com",
     about: "À propos de ce modèle",
     aboutIntro: (plates) =>
       `Modèle 3D interactif du Starship en coupe. Chacune de ses ${plates} fiches permet de voir une pièce en coupe, de la démonter ou de la faire fonctionner.`,
