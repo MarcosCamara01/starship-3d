@@ -1,7 +1,7 @@
 import { Group, Vector3 } from "three";
 import { RADIUS } from "../../dimensions";
 import type { Assembly } from "../../types";
-import { catchPoint, GRID_FIN, gridFinLattice } from "../gridFin";
+import { catchPoint, FIN_INSET, GRID_FIN, gridFinLattice } from "../gridFin";
 import { baked, boltCircle, mesh, polar, revolve, ring, stage, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
@@ -102,14 +102,14 @@ function buildHull(m: Finishes): Group {
 function buildShaft(m: Finishes): Group {
   const g = new Group();
   const { radius: r, bore, spline, end } = SHAFT;
-  const top = (GRID_FIN.hubX - 0.002) / SCALE;
+  const top = (GRID_FIN.hubX - FIN_INSET - 0.002) / SCALE;
   const profile: P2[] = [
     [bore, end],
     [spline - 0.008, end],
     [spline, end + 0.008],
     [spline, -0.755],
     [r, -0.735],
-    [r, 0.5],
+    [r, top - 0.085],
     [r + 0.03, top - 0.055],
     [0.36, top - 0.045],
     [0.36, top],
@@ -313,7 +313,7 @@ export function createGridFin(shared: Materials): Assembly {
     .add("Booster Hull Patch", root, [-0.02, 1.1, -0.6])
     .add("Integrated Catch Point", root, [0.7, -0.74, 0.2])
     .add("Internal Fin Drive", shroud, [0.545, -1.1, 0])
-    .add("Fin Shaft", shaft, [-0.27, 0.25, 0.02], { exploded: [-0.2, -0.2, 0.18] })
+    .add("Fin Shaft", shaft, [-0.2, -0.42, 0.18], { exploded: [-0.2, -0.2, 0.18], closed: null })
     .add("Main Bearing", front.group, [-0.2, -0.2, 0.25], { exploded: [-0.25, -0.2, 0.25], closed: null })
     .add("Bearing Housing", housing.group, [0.1, -0.4, 0.41], { exploded: [-0.2, -0.4, 0.38], closed: null })
     .add("Bull Gear", bull, [0.2, -0.9, 0.36], { closed: null })
@@ -344,7 +344,7 @@ export function createGridFin(shared: Materials): Assembly {
       // The servo faces the other way, so its own angle runs backwards.
       servo.update(-pinion, cut, apart);
 
-      fin.position.x = 1.4 * apart;
+      fin.position.x = 1.4 * apart - FIN_INSET;
       shaft.position.y = 1.2 * apart;
       front.group.position.y = -0.1 * apart;
       housing.group.position.y = -0.42 * apart;

@@ -8,7 +8,7 @@ import { raptorExterior } from "../raptorExterior";
 import { EngineBank, seats } from "./engines";
 import { addHingeFairing, AFT_FLAP, Flap, FORWARD_FLAP } from "./flaps";
 import { DECK, FIRST, payloadRack } from "./payload";
-import { degrees, INNER_RADIUS, Section } from "./section";
+import { degrees, domePoint, INNER_RADIUS, Section } from "./section";
 import { bar, loft, offsetContour, perforatedArc, type LoftSection } from "./shapes";
 import { tiledShell } from "./tps";
 
@@ -245,11 +245,11 @@ function lox(m: Materials): Section {
       inside.add(rod(polar(phi, TRANSFER + 0.03, y), polar(phi, INNER_RADIUS - 0.05, y + 0.28), 0.03, m.stringer, 10));
     }
   }
-  s.vanes(TRANSFER + 0.1, 77.42, 0.95, 1);
+  s.vanes(LOX_FLOOR, TRANSFER - 0.01, 1.4, [[1.4, 77.42], [0.95, 78.37], [TRANSFER - 0.01, 78.37]]);
   // Level probe and vent line stand against the windward wall.
-  s.line(degrees(8), 3.42, LOX_FLOOR - 0.9, top + 1.1, 0.035, m.machined);
-  s.line(degrees(-9), 3.35, LOX_FLOOR - 0.9, top + 1.1, 0.07, m.loxLine);
-  s.line(HEADER_LINE.lox, HEADER_LINE.r, LOX_FLOOR - 1.15, top + 1.2, 0.085, m.loxLine);
+  s.line(degrees(8), 3.42, domePoint(LOX_FLOOR, -1, 0, 3.42).y, top + 1.1, 0.035, m.machined);
+  s.line(degrees(-9), 3.35, domePoint(LOX_FLOOR, -1, 0, 3.35).y, top + 1.1, 0.07, m.loxLine);
+  s.line(HEADER_LINE.lox, HEADER_LINE.r, domePoint(LOX_FLOOR, -1, 0, HEADER_LINE.r).y, top + 1.2, 0.085, m.loxLine);
   return s;
 }
 

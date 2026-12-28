@@ -120,7 +120,7 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     on("Propellant Ring Mains", inner("shipAft"), 190, 2.1, 77.05),
 
     skin("Vented Truss", outer("hotStage"), 130, RADIUS, 71.1),
-    skin("Blast Dome", outer("hotStage"), 150, 3.4, 71.4),
+    skin("Blast Dome", outer("hotStage"), 122, 3.4, 71.4),
 
     skin("Grid Fin", outer("boosterFwd"), 90, RADIUS + 3.2, FIN_Y),
     on("Internal Fin Drive", inner("boosterFwd"), 270, 3.2, FIN_Y + 0.5),
@@ -136,7 +136,7 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     on("Downcomer Braces", inner("boosterLox"), 242, 2.7, 31.77),
     on("Slosh Baffles", inner("boosterLox"), 234, 3.65, 18.8),
     on("Landing LOX Tank", inner("boosterLox"), 126, 2.45, LOX_FLOOR.booster + 1.4),
-    on("LOX Sump", inner("boosterLox"), 180, 1.9, 4.75),
+    on("LOX Sump", inner("boosterLox"), 135, 2, 4.6),
 
     on("CH4 Manifold", inner("boosterAft"), 180, 2.3, 4.05),
     skin("COPV Chine", outer("boosterLox"), 59, RADIUS + 1.1, 14),

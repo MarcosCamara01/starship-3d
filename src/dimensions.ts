@@ -40,6 +40,8 @@ export const LOX_FLOOR = { booster: 5.95, ship: 79.2 } as const;
  * Falcon 9 first stage, and about 3 m is the reported width.
  */
 export const DOWNCOMER_RADIUS = { booster: 1.5, ship: 0.3 } as const;
+/** [radius, y] down the outside of the booster tube, where it narrows from full width to the engine manifold. */
+export const DOWNCOMER_NECK = [[DOWNCOMER_RADIUS.booster, 5], [1.34, 4.82], [0.78, 4.3], [0.62, 4.14]] as const;
 /**
  * Landing propellant in the nose, in the same 3.6 to 1 mass ratio as the main tanks. The oxygen fills a
  * cone that follows the ogive `wallInset` inside the outer skin, closed below by a shallow dome.

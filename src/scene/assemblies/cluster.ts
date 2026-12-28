@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, ExtrudeGeometry, Group, Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, Vector3, type Object3D } from "three";
-import { BOOSTER_ENGINES, RADIUS, RAPTOR, WALL } from "../../dimensions";
+import { BOOSTER_ENGINES, DOWNCOMER_NECK, RADIUS, RAPTOR, WALL } from "../../dimensions";
 import type { Assembly, EngineGroup } from "../../types";
 import { clamp01, engineMatrix, Instances, merge, mesh, pipe, polar, ringPlacements, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
@@ -13,6 +13,7 @@ import { ch4InletPath, loxInletPath, TVC_BRACKET, TVC_PHI } from "../propulsion/
 import {
   azimuths,
   boltRing,
+  type Corner,
   fillet,
   FULL,
   inSector,
@@ -32,7 +33,14 @@ const SKIRT = { bottom: 2.45, top: 5.05 } as const;
 /** Both edges fall midway between engines, so no port or feed line is cut. */
 const CUT = opening(-45, 63);
 const LOX_RING = { radius: 3.12, y: 3.98, tube: 0.2 } as const;
-const CH4_HUB = { radius: 0.72, y: 4.55 } as const;
+/** Outside of the methane tube at height `y`, from the same neck the vehicle draws. */
+function neckRadius(y: number): number {
+  const at = DOWNCOMER_NECK.findIndex(([, low]) => y >= low);
+  const [r1, y1] = DOWNCOMER_NECK[Math.max(0, at)] ?? DOWNCOMER_NECK[3];
+  const [r0, y0] = DOWNCOMER_NECK[Math.max(0, at - 1)] ?? DOWNCOMER_NECK[0];
+  return y0 === y1 ? r1 : r1 + ((r0 - r1) * (y - y1)) / (y0 - y1);
+}
+const CH4_Y = 4.55;
 const FEED_END = GIMBAL_Y + 0.1;
 
 type Ring = Exclude<EngineGroup, "all">;
@@ -188,27 +196,23 @@ export function createCluster(m: Materials): Assembly {
   feeds.add(
     openings.add(CUT, (s) => {
       const hub = new Group();
+      const [full] = DOWNCOMER_NECK[0];
+      const [, mouthY] = DOWNCOMER_NECK[3];
       const outer = fillet([
-        [0.62, 5.62],
-        [0.62, 5.56],
-        [0.52, 5.545, 0.02],
-        [0.52, 5.02, 0.1],
-        [CH4_HUB.radius, 4.86, 0.12],
-        [CH4_HUB.radius, 4.36, 0.16],
-        [0.4, 4.16, 0.12],
-        [0, 4.16],
+        [full + 0.1, 5.62],
+        [full + 0.1, 5.56],
+        [full, 5.545, 0.02],
+        ...DOWNCOMER_NECK.map(([r, y]): Corner => [r, y, 0.06]),
+        [0, mouthY],
       ]);
       const inner = fillet([
-        [0.485, 5.62],
-        [0.485, 5.01, 0.1],
-        [CH4_HUB.radius - 0.035, 4.85, 0.11],
-        [CH4_HUB.radius - 0.035, 4.38, 0.14],
-        [0.385, 4.195, 0.1],
-        [0, 4.195],
+        [full - 0.035, 5.62],
+        ...DOWNCOMER_NECK.map(([r, y], i): Corner => (i === 3 ? [r - 0.05, y + 0.035, 0.05] : [r - 0.035, y + 0.012, 0.06])),
+        [0, mouthY + 0.035],
       ]);
       hub.add(
         shell(outer, inner, s, { skin: m.ch4Line, wet: m.ch4Line, cap: m.cutFace }),
-        boltRing(28, 0.575, 0.013, 5.56, m.bolt, s, { up: -1 }),
+        boltRing(72, full + 0.055, 0.013, 5.56, m.bolt, s, { up: -1 }),
       );
       return hub;
     }),
@@ -222,7 +226,7 @@ export function createCluster(m: Materials): Assembly {
     .add("Radial Rib", puck, polar(-61.5 * DEG, 3.8, PLATE.top + 0.3), "open")
     .add("Aft Skirt Ring", skirt, polar(95 * DEG, RADIUS, 3.2))
     .add("LOX Ring Manifold", feeds, polar(27 * DEG, LOX_RING.radius, LOX_RING.y - LOX_RING.tube), "open")
-    .add("CH4 Feed Lines", feeds, polar(41.7 * DEG, 3.6, CH4_HUB.y + 0.12), "open");
+    .add("CH4 Feed Lines", feeds, polar(41.7 * DEG, 3.6, CH4_Y + 0.12), "open");
   if (center) callouts.add("Center 3, Gimballed", center.anchor, exit("center", 0));
   if (inner) {
     callouts.add("Inner 10, Gimballed", inner.anchor, exit("inner", 8));
@@ -440,17 +444,19 @@ function oxygenLines(m: Materials): Object3D[] {
 }
 
 function methaneLines(m: Materials): Object3D[] {
-  const { radius, y } = CH4_HUB;
-  const heights = { outer: y + 0.1, inner: y - 0.1, center: y - 0.33 } as const;
+  const heights = { outer: CH4_Y + 0.1, inner: CH4_Y - 0.1, center: CH4_Y - 0.33 } as const;
   return SPOTS.flatMap((s) => {
     const p = atEngine(s, CH4_PORT);
     const phi = Math.atan2(p.x, p.z);
     const r = Math.hypot(p.x, p.z);
     const h = heights[s.ring];
+    const wall = neckRadius(h);
+    // Leave square to the cone, so the open end stays inside its wall.
+    const mouth = [polar(phi, wall - 0.012, h + 0.012), polar(phi, wall + 0.09, h - 0.09)];
     const line =
       s.ring === "center"
-        ? [polar(phi, 0.5, h + 0.06), polar(phi, r - 0.09, h - 0.03), ...drop(p, h - 0.24)]
-        : [polar(phi, radius - 0.02, h), polar(phi, radius + (r - radius) * 0.5, h), polar(phi, r - 0.16, h - 0.02), ...drop(p, h - 0.26)];
+        ? [...mouth, ...drop(p, h - 0.24)]
+        : [...mouth, polar(phi, wall + (r - wall) * 0.5, h - 0.05), polar(phi, r - 0.16, h - 0.02), ...drop(p, h - 0.26)];
     return [pipe(line, 0.062, m.ch4Line, 30, 10), collar(p, FEED_END + 0.017, 0.086, m.bolt)];
   });
 }

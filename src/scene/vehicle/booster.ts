@@ -1,8 +1,8 @@
 import { BoxGeometry, Group, Matrix4, Quaternion, TorusGeometry, Vector3 } from "three";
-import { BOOSTER_ENGINES, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
+import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
 import { domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
-import { CATCH_DROP, catchPoint, GRID_FIN, gridFinParts } from "../gridFin";
+import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
 import { raptorExterior } from "../raptorExterior";
@@ -31,8 +31,6 @@ export const FIN_Y = 65.4;
 export const CATCH_Y = FIN_Y - CATCH_DROP;
 /** Truss feet at every multiple of 18 degrees, so one stands above each fin. */
 export const TRUSS_BAYS = 20;
-/** Fin frame origin: the lattice root ends up 20 cm off the hull. */
-const FIN_ORIGIN = RADIUS + 0.2 - GRID_FIN.rootX;
 const DOWNCOMER = DOWNCOMER_RADIUS.booster;
 const LOX_FLOOR = FLOOR.booster;
 const PUCK = { bottom: 3.26, top: 3.75 } as const;
@@ -157,14 +155,14 @@ function lox(m: Materials): Section {
   s.at(RACEWAY, revolve(ring(RADIUS - 0.005, RADIUS + 0.15, RACEWAY_FOOT - 0.34, RACEWAY_FOOT), { start: branch, sweep: RACEWAY + 0.038 - branch }), m.stringer, "outside");
 
   // CH4 downcomer: from the common dome straight through the oxygen to the engine manifold.
-  const foot = 4.14;
-  const neck = 5;
+  const neck = [...DOWNCOMER_NECK].reverse();
+  const [mouth, foot] = DOWNCOMER_NECK[3];
   const { inside } = s;
   const tube = (profile: readonly P2[], material = m.ch4Line) => inside.add(mesh(revolve(profile, { segments: 56 }), material));
-  tube(wall([[0.62, foot], [0.78, 4.3], [DOWNCOMER - 0.16, neck - 0.18], [DOWNCOMER, neck], [DOWNCOMER, top + 1.86]], 0.04));
+  tube(wall([...neck.map(([r, y]): P2 => [r, y]), [DOWNCOMER, top + 1.86]], 0.04));
   const collar = domePoint(top, 1, 0, DOWNCOMER + 0.42, -0.07).y;
   tube([[DOWNCOMER, collar - 0.42], [DOWNCOMER + 0.02, collar - 0.42], [DOWNCOMER + 0.42, collar], [DOWNCOMER + 0.36, collar + 0.03], [DOWNCOMER, collar - 0.3]], m.machined);
-  tube(ring(0.62, 0.74, foot + 0.02, foot + 0.08), m.machined);
+  tube(ring(mouth, mouth + 0.12, foot + 0.02, foot + 0.08), m.machined);
   for (let y = 10.6; y < top + 1; y += 3.66) {
     tube(ring(DOWNCOMER - 0.01, DOWNCOMER + 0.09, y, y + 0.05), m.machined);
     tube(ring(DOWNCOMER - 0.01, DOWNCOMER + 0.09, y + 0.055, y + 0.105), m.machined);
@@ -185,9 +183,10 @@ function lox(m: Materials): Section {
   ], m.loxLine);
   for (const y of [LOX_FLOOR, roof - 0.6]) s.internalShell(ring(2.45, 2.49, y, y + 0.065), m.machined);
   s.internalShell(ring(DOWNCOMER, DOWNCOMER + 0.16, roof, roof + 0.07), m.machined);
-  s.vanes(DOWNCOMER + 0.1, 4.62, 0.95, 0.72);
-  s.line(degrees(20), 3.23, LOX_FLOOR - 0.6, top + 1.2, 0.06, m.loxLine, false);
-  s.line(degrees(250), 3.2, LOX_FLOOR - 0.6, top + 1.2, 0.045, m.machined, false);
+  // Their inner edge follows the neck of the methane tube, their outer edge the wall of the reservoir.
+  s.vanes(LOX_FLOOR, mouth - 0.01, 2.42, [[2.42, 4.86], [2.2, 5.06], [DOWNCOMER - 0.01, 5.06], ...DOWNCOMER_NECK.map(([r, y]): P2 => [r - 0.01, y])]);
+  s.line(degrees(20), 3.23, domePoint(LOX_FLOOR, -1, 0, 3.23).y, top + 1.2, 0.06, m.loxLine, false);
+  s.line(degrees(250), 3.2, domePoint(LOX_FLOOR, -1, 0, 3.2).y, top + 1.2, 0.045, m.machined, false);
   return s;
 }
 
@@ -374,7 +373,7 @@ export function createBooster(m: Materials): Booster {
   const fins = new Instances(gridFinParts(m), FIN_AZIMUTHS.length);
   section("boosterFwd").group.add(fins.group);
   const poses = FIN_AZIMUTHS.map((phi) => ({
-    position: polar(phi, FIN_ORIGIN, FIN_Y),
+    position: polar(phi, RADIUS - FIN_INSET, FIN_Y),
     yaw: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), phi - Math.PI / 2),
   }));
   const matrix = new Matrix4();

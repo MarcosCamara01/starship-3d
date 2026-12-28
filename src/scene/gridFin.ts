@@ -5,6 +5,8 @@ import { prism } from "./mechanisms/solids";
 
 /** Fin frame: the shaft lies on +x from the origin, the lattice is open along y, z is the span. */
 export const GRID_FIN = { rootX: 0.85, width: 4.15, height: 4.8, depth: 0.66, shaftRadius: 0.32, hubX: 0.68 } as const;
+/** How far inside the hull the fin frame starts, so that the lattice root clears the skin by 20 cm. */
+export const FIN_INSET = GRID_FIN.rootX - 0.2;
 
 const RIM = 0.085;
 const CELL = 0.46;
