@@ -12,6 +12,7 @@
     "check:i18n": "node scripts/i18n.mjs"
   },
   "dependencies": {
+    "posthog-js": "^1.467.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",
