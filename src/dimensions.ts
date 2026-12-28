@@ -16,7 +16,8 @@ export const STACK_HEIGHT = BOOSTER_HEIGHT + SHIP_HEIGHT;
 
 /** Shell extents in vehicle space, [bottom, top]. */
 export const SECTION_SPAN: Record<SectionId, readonly [number, number]> = {
-  boosterAft: [1.3, 5.75],
+  /** The rim ends just below the thrust puck, so the bells and chambers of the outer engines hang free. */
+  boosterAft: [2.2, 5.75],
   boosterLox: [5.75, 46.25],
   boosterCh4: [46.25, 62.6],
   /** Upper end of the methane tank, with the grid-fin drives inside it. */

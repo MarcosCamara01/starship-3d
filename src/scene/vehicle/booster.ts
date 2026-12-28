@@ -1,27 +1,38 @@
-import { BoxGeometry, Group, Matrix4, Quaternion, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Group, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Material } from "three";
 import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
-import { domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
+import { boltCircle, domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
 import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
 import { raptorExterior } from "../raptorExterior";
+import { DOME_PLAN } from "../textures";
 import { EngineBank, seats } from "./engines";
-import { degrees, domePoint, INNER_RADIUS, Section } from "./section";
+import { degrees, domePoint, INNER_RADIUS, Section, type CoverStation } from "./section";
 import { bar, loft, onHull } from "./shapes";
 
-/** One raceway on the tower side. It leaves the methane tank and joins a tall chine halfway down. */
-const RACEWAY = degrees(178);
+/** One raceway on the tower side, between the tall chines, from the fins to the skirt. */
+const RACEWAY = degrees(179);
+/** Pressurisation line beside it. Two long covers swell over the valves and over the common dome. */
+const CONDUIT = {
+  phi: degrees(171.8),
+  line: [
+    [4.1, 0.2, 0.12], [41, 0.2, 0.12], [41.8, 0.56, 0.3], [48.7, 0.56, 0.3], [49.5, 0.2, 0.12],
+    [62.4, 0.2, 0.12], [63.2, 0.56, 0.3], [67.3, 0.56, 0.3], [68.5, 0.06, 0.05],
+  ],
+} as const satisfies { phi: number; line: readonly CoverStation[] };
 /** Fairings for bottles, batteries and avionics. The pair beside the raceway is taller and closer together. */
 const CHINES = [
-  { phi: degrees(160), top: 36.8 },
-  { phi: degrees(200), top: 36.8 },
-  { phi: degrees(59), top: 28.8 },
-  { phi: degrees(301), top: 28.8 },
+  { phi: degrees(160), top: 34.6 },
+  { phi: degrees(200), top: 34.6 },
+  { phi: degrees(59), top: 26 },
+  { phi: degrees(301), top: 26 },
 ] as const;
-const CHINE_AZIMUTHS = CHINES.map((c) => c.phi);
-const CHINE_FOOT = 4.95;
-const RACEWAY_FOOT = 34.4;
+/**
+ * Section of a chine, metres: half widths at the hull and at the spine, and how far the spine stands out.
+ * A plane cuts the prism off at the top over `ramp`, another trims its lower corner back to `heel`.
+ */
+const CHINE = { foot: 4.1, base: 0.7, spine: 0.24, depth: 1, ramp: 3.6, chamfer: 0.75, heel: 0.42 } as const;
 /** Propellant plates for the launch mount, one per liquid. */
 const QUICK_DISCONNECTS = [degrees(79), degrees(101)];
 /** Three fins in a T: the rudder windward, the catch pair in line with the tower arms. */
@@ -31,6 +42,8 @@ export const FIN_Y = 65.4;
 export const CATCH_Y = FIN_Y - CATCH_DROP;
 /** Truss feet at every multiple of 18 degrees, so one stands above each fin. */
 export const TRUSS_BAYS = 20;
+/** Brackets under the skirt rim, one between every two outer engines. */
+const HOLD_DOWNS = BOOSTER_ENGINES.outer.count;
 const DOWNCOMER = DOWNCOMER_RADIUS.booster;
 const LOX_FLOOR = FLOOR.booster;
 const PUCK = { bottom: 3.26, top: 3.75 } as const;
@@ -40,49 +53,164 @@ const ENGINE_DROP = 5;
 const near = (phi: number, targets: readonly number[], reach: number) =>
   targets.some((t) => Math.abs(Math.atan2(Math.sin(phi - t), Math.cos(phi - t))) < reach);
 
-function chine(section: Section, phi: number, bottom: number, top: number, tapered: "top" | "bottom"): void {
-  const count = 16;
-  const run = tapered === "top" ? 4.2 : 0.8;
-  const stations = Array.from({ length: count + 1 }, (_, i) => {
-    // Stations crowd into the tapered end, where the section changes.
-    const along = tapered === "top" ? 1 - (1 - i / count) ** 2 : (i / count) ** 2;
-    const y = bottom + (top - bottom) * along;
-    const left = Math.min(1, (tapered === "top" ? top - y : y - bottom) / run);
-    const k = Math.max(0.04, Math.sqrt(1 - (1 - left) ** 2));
-    const w = 0.62 * (0.45 + 0.55 * k);
-    const h = 1.1 * k;
-    const polygon: P2[] = [
-      [-w, -0.01],
-      ...Array.from({ length: 13 }, (_, j): P2 => {
-        const a = Math.PI * (1 - j / 12);
-        return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.62 * w, 0.004 + h * Math.sin(a) ** 0.62];
-      }),
-      [w, -0.01],
-    ];
-    return { polygon, map: onHull(phi, RADIUS, y) };
+/** Trapezoid cut down to `h`, with the stitch-welded flange along both edges. */
+const chineSection = (h: number): P2[] => {
+  const { base, spine, depth } = CHINE;
+  const w = base + ((spine - base) * h) / depth;
+  const lip = base + 0.07;
+  return [[-lip, -0.01], [-lip, 0.014], [-base, 0.016], [-w, h], [w, h], [base, 0.016], [lip, 0.014], [lip, -0.01]];
+};
+
+/** One section's length of a chine. Ramp, prism and heel are separate solids, so their edges stay crisp. */
+function chine(section: Section, phi: number, crest: number): void {
+  const { foot, depth, ramp, chamfer, heel } = CHINE;
+  const [bottom, top] = SECTION_SPAN[section.id];
+  const stations: P2[] = [[foot, heel], [foot + chamfer, depth], [crest - ramp, depth], [crest, 0.02]];
+  for (let i = 1; i < stations.length; i++) {
+    const [y0, h0] = stations[i - 1] ?? [0, 0];
+    const [y1, h1] = stations[i] ?? [0, 0];
+    if (y1 <= bottom || y0 >= top) continue;
+    const ends = [Math.max(y0, bottom), Math.min(y1, top)].map((y) => {
+      const h = h0 + ((h1 - h0) * (y - y0)) / (y1 - y0);
+      return { polygon: chineSection(h), map: onHull(phi, RADIUS, y) };
+    });
+    const g = loft(ends);
+    // Panel joints fall on the girth welds of the hull.
+    const position = g.getAttribute("position");
+    const uv = g.getAttribute("uv");
+    for (let k = 0; k < uv.count; k++) uv.setY(k, position.getY(k));
+    section.at(phi, g, section.m.chineSteel, "outside");
+  }
+  if (crest > top) return;
+  // Vent hatch near the head of the ramp.
+  const hatch = [0.42, 0.24].map((t) => {
+    const h = depth * t;
+    const across = [-0.2, 0.2] as const;
+    return { polygon: [[across[0], h], [across[0], h + 0.012], [across[1], h + 0.012], [across[1], h]] satisfies P2[], map: onHull(phi, RADIUS, crest - ramp * t) };
   });
-  section.at(phi, loft(stations), section.m.stringer, "outside");
+  section.at(phi, loft(hatch), section.m.castDark, "outside");
+}
+
+/** Stencil strokes of the booster number, in units of the letter height: polylines on a 0.6 wide cell. */
+const arcOf = (x: number, y: number, rx: number, ry: number, from: number, to: number): P2[] =>
+  Array.from({ length: 13 }, (_, i): P2 => {
+    const a = degrees(from + ((to - from) * i) / 12);
+    return [x + Math.cos(a) * rx, y + Math.sin(a) * ry];
+  });
+const GLYPHS: Record<string, readonly P2[][]> = {
+  B: [
+    [[0.07, 0], [0.07, 1]],
+    [[0.07, 0.93], [0.3, 0.93], ...arcOf(0.3, 0.725, 0.19, 0.205, 90, -90), [0.07, 0.52]],
+    [[0.07, 0.52], [0.3, 0.52], ...arcOf(0.3, 0.295, 0.22, 0.225, 90, -90), [0.07, 0.07]],
+  ],
+  "2": [[...arcOf(0.29, 0.71, 0.21, 0.22, 170, -30), [0.08, 0.07], [0.54, 0.07]]],
+  "3": [
+    [...arcOf(0.28, 0.72, 0.2, 0.21, 165, -90), [0.2, 0.51]],
+    [[0.2, 0.51], ...arcOf(0.28, 0.29, 0.22, 0.22, 90, -165)],
+  ],
+};
+
+/** Painted text on the hull, as flat ribbons a centimetre proud of the skin. */
+function stencil(section: Section, text: string, phi: number, y: number, height: number, material: Material): void {
+  const pitch = 0.72;
+  const half = 0.082;
+  const g = new Group();
+  [...text].forEach((letter, n) => {
+    const left = (n - text.length / 2) * pitch + 0.06;
+    for (const stroke of GLYPHS[letter] ?? []) {
+      const sides = stroke.map(([x, v], i) => {
+        const [x0, v0] = stroke[Math.max(0, i - 1)] ?? [x, v];
+        const [x1, v1] = stroke[Math.min(stroke.length - 1, i + 1)] ?? [x, v];
+        const l = Math.hypot(x1 - x0, v1 - v0) || 1;
+        return [-half, half].map((d) => polar(phi + ((left + x - (d * (v1 - v0)) / l) * height) / RADIUS, RADIUS + 0.01, y + (v - 0.5 + (d * (x1 - x0)) / l) * height));
+      });
+      const points = sides.flatMap(([a, b], i) => {
+        const [c, d] = sides[i + 1] ?? [];
+        return a && b && c && d ? [a, d, b, a, c, d] : [];
+      });
+      g.add(mesh(new BufferGeometry().setFromPoints(points), material));
+    }
+  });
+  g.traverse((o) => o instanceof Mesh && o.geometry.computeVertexNormals());
+  section.at(phi, g, material, "outside");
+}
+
+/** Side of the booster that carries its number, midway between a tall and a short chine. */
+const NUMBER = { phi: degrees(250), text: "B23" } as const;
+
+/** Plumbing round the skirt: two trunk lines, a bundle between junction boxes and a drain main below. */
+const MANIFOLD = {
+  lines: [[2.96, 0.055], [3.27, 0.02], [3.35, 0.02], [3.43, 0.02], [3.74, 0.042], [3.93, 0.036]],
+  boxes: { count: 40, bottom: 3.12, top: 3.58 },
+} as const;
+
+function skirtPlumbing(s: Section): void {
+  const { m } = s;
+  const [rim] = SECTION_SPAN.boosterAft;
+  for (const [y, r] of MANIFOLD.lines) {
+    const round = Array.from({ length: 10 }, (_, i): P2 => [RADIUS + 0.03 + r + Math.cos((i / 10) * TAU) * r, y + Math.sin((i / 10) * TAU) * r]);
+    s.arc(round, m.inconel, "outside", 128);
+  }
+  const { count, bottom, top } = MANIFOLD.boxes;
+  for (let i = 0; i < count; i++) {
+    const phi = ((i + 0.5) / count) * TAU;
+    if (near(phi, QUICK_DISCONNECTS, 0.13)) continue;
+    s.at(phi, bar(phi, RADIUS - 0.005, bottom, top, 0.21, 0.14), m.machined, "outside");
+    // Clamps that hold the trunk lines and the drain main.
+    if (i % 2) for (const y of [2.96, 3.84]) s.at(phi, bar(phi, RADIUS - 0.005, y - 0.1, y + 0.1, 0.05, 0.15), m.castDark, "outside");
+  }
+  for (let i = 0; i < HOLD_DOWNS; i++) {
+    const phi = ((i + 0.5) / HOLD_DOWNS) * TAU;
+    // Drain port in the skin, framed.
+    s.at(phi, bar(phi, RADIUS - 0.005, rim + 0.2, rim + 0.5, 0.2, 0.012), m.machined, "outside");
+    s.at(phi, bar(phi, RADIUS - 0.005, rim + 0.23, rim + 0.47, 0.14, 0.016), m.castDark, "outside");
+    // Hold-down bracket under the rim, between two engines: side plates, sole and crossed webs.
+    const bracket = new Group();
+    bracket.rotation.y = phi;
+    const [r, low] = [RADIUS - 0.2, rim - 0.46];
+    for (const x of [-0.15, 0.15]) bracket.add(mesh(new BoxGeometry(0.03, 0.46, 0.3), m.stringer, [x, rim - 0.23, r]));
+    bracket.add(mesh(new BoxGeometry(0.36, 0.04, 0.34), m.machined, [0, low, r]), mesh(new BoxGeometry(0.4, 0.05, 0.36), m.machined, [0, rim - 0.02, r]));
+    for (const side of [-1, 1]) bracket.add(rod(new Vector3(-0.14 * side, low, r + 0.12), new Vector3(0.14 * side, rim - 0.04, r + 0.12), 0.016, m.machined, 8));
+    s.at(phi, bracket, m.stringer, "outside");
+  }
 }
 
 function aft(m: Materials): Section {
   const s = new Section("boosterAft", m);
   const [bottom, top] = SECTION_SPAN.boosterAft;
   s.barrel();
-  s.stringers(96, bottom + 0.34, top - 0.16, "outside", (phi) => near(phi, CHINE_AZIMUTHS, 0.15) || near(phi, QUICK_DISCONNECTS, 0.12));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.075, bottom + 0.02, bottom + 0.2), m.stringer, "outside", 128);
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, top - 0.14, top - 0.05), m.stringer, "outside", 128);
-  for (const { phi } of CHINES) chine(s, phi, CHINE_FOOT, top, "bottom");
+  s.arc(ring(RADIUS - 0.005, RADIUS + 0.03, bottom, bottom + 0.09), m.machined, "outside", 128);
+  skirtPlumbing(s);
+  for (const { phi, top: crest } of CHINES) chine(s, phi, crest);
+  s.raceway(RACEWAY, CHINE.foot, top);
+  s.cover(CONDUIT.phi, CONDUIT.line);
+  // Thermal apron under the number: a trapezoid of coated plate with its upper corners rounded off.
+  const [low, high] = [CHINE.foot, top - 0.06];
+  const round = 0.22;
+  const rows = [0, 0.4, 0.8, 1.2, ...Array.from({ length: 7 }, (_, i) => high - low - round * (1 - Math.sin((i / 6) * (Math.PI / 2))))];
+  const apron = rows.map((up) => {
+    const corner = Math.max(0, up - (high - low - round));
+    const w = 2.22 - 0.38 * up - (round - Math.sqrt(round ** 2 - corner ** 2));
+    const across = Array.from({ length: 13 }, (_, i) => -w + (w * i) / 6);
+    return {
+      polygon: [...across.map((a): P2 => [a, 0.014]), ...across.map((a): P2 => [-a, -0.01])],
+      map: onHull(NUMBER.phi, RADIUS, low + up),
+    };
+  });
+  s.at(NUMBER.phi, loft(apron), m.charcoal, "outside");
   s.frames(bottom + 0.3, 3.1, 0.035, 0.61);
   s.frames(3.9, top - 0.2, 0.15, 0.915);
 
   // Quick disconnects for the launch mount. V3 loads oxygen and methane through separate plates.
   QUICK_DISCONNECTS.forEach((plate, i) => {
-    s.at(plate, bar(plate, RADIUS - 0.005, 2.5, 4.1, 0.95, 0.09), m.titanium, "outside");
-    s.at(plate, bar(plate, RADIUS + 0.08, 2.58, 4.02, 0.8, 0.02), m.castDark, "outside");
-    const core = revolve(ring(0, 0.14, 0, 0.03), { segments: 28 }).rotateX(Math.PI / 2).translate(0, 3.55, RADIUS + 0.098).rotateY(plate);
+    // Deep enough to bridge the lines round the skirt.
+    const face = RADIUS + 0.17;
+    s.at(plate, bar(plate, RADIUS - 0.03, 2.7, 4.3, 0.95, face - RADIUS + 0.01), m.titanium, "outside");
+    s.at(plate, bar(plate, face - 0.02, 2.78, 4.22, 0.8, 0.02), m.castDark, "outside");
+    const core = revolve(ring(0, 0.14, 0, 0.03), { segments: 28 }).rotateX(Math.PI / 2).translate(0, 3.75, face - 0.002).rotateY(plate);
     s.at(plate, core, i === 0 ? m.loxLine : m.ch4Line, "outside");
-    for (const [x, y, r] of [[0, 3.55, 0.21], [-0.22, 2.92, 0.09], [0.22, 2.92, 0.09]] as const) {
-      const port = revolve(ring(r * 0.66, r, 0, 0.1), { segments: 32 }).rotateX(Math.PI / 2).translate(x, y, RADIUS + 0.094).rotateY(plate);
+    for (const [x, y, r] of [[0, 3.75, 0.21], [-0.22, 3.12, 0.09], [0.22, 3.12, 0.09]] as const) {
+      const port = revolve(ring(r * 0.66, r, 0, 0.1), { segments: 32 }).rotateX(Math.PI / 2).translate(x, y, face - 0.006).rotateY(plate);
       s.at(plate, port, m.machined, "outside");
     }
   });
@@ -146,13 +274,23 @@ function lox(m: Materials): Section {
   s.stringers(48, LOX_FLOOR + 0.25, top - 0.25, "inside");
   for (let y = 11.5; y < top - 2; y += 3.66) s.baffle(y, 0.8);
 
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, bottom + 0.05, bottom + 0.14), m.stringer, "outside", 128);
-  s.stringers(96, bottom + 0.16, 8.9, "outside", (phi) => near(phi, CHINE_AZIMUTHS, 0.15));
-  for (const { phi, top: end } of CHINES) chine(s, phi, bottom, end, "top");
-  s.raceway(RACEWAY, RACEWAY_FOOT, top);
-  // The raceway turns aside here and runs into the nearest tall chine.
-  const branch = degrees(166);
-  s.at(RACEWAY, revolve(ring(RADIUS - 0.005, RADIUS + 0.15, RACEWAY_FOOT - 0.34, RACEWAY_FOOT), { start: branch, sweep: RACEWAY + 0.038 - branch }), m.stringer, "outside");
+  for (const { phi, top: crest } of CHINES) chine(s, phi, crest);
+  s.raceway(RACEWAY, bottom, top);
+  s.cover(CONDUIT.phi, CONDUIT.line);
+  stencil(s, NUMBER.text, NUMBER.phi, 6.42, 0.54, m.charcoal);
+  // The one band of stringers outside the hull carries the load past the common dome.
+  s.stringers(96, top - 1.55, top - 0.05, "outside", (phi) => near(phi, [RACEWAY], 0.062) || near(phi, [CONDUIT.phi], 0.09), true);
+  // Fill ports and two vent horns below it.
+  for (const deg of [52, 128, 142]) s.port(degrees(deg), top - 2.35, 0.24);
+  for (const deg of [92, 112]) {
+    const phi = degrees(deg);
+    const horn = new Group();
+    horn.rotation.y = phi;
+    const tube = revolve([[0.13, 0], [0.19, 0], [0.19, 0.78], [0.16, 0.8], [0.13, 0.78]], { segments: 28 });
+    horn.add(mesh(tube.rotateX(Math.PI - 0.3), m.machined, [0, top - 1.95, RADIUS + 0.02]));
+    horn.add(mesh(revolve(ring(0, 0.132, 0.1, 0.12), { segments: 24 }).rotateX(Math.PI - 0.3), m.castDark, [0, top - 1.95, RADIUS + 0.02]));
+    s.at(phi, horn, m.machined, "outside");
+  }
 
   // CH4 downcomer: from the common dome straight through the oxygen to the engine manifold.
   const neck = [...DOWNCOMER_NECK].reverse();
@@ -205,8 +343,7 @@ function ch4(m: Materials): Section {
   s.stringers(48, bottom + 0.25, top, "inside");
   for (let y = 49.5; y < top; y += 4) s.baffle(y, 0.8);
   s.raceway(RACEWAY, bottom, top);
-  s.stringers(96, top - 3.2, top - 0.16, "outside", (phi) => near(phi, [RACEWAY], 0.062));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, top - 0.14, top - 0.05), m.stringer, "outside", 128);
+  s.cover(CONDUIT.phi, CONDUIT.line);
   for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom + 1.6, top, radius, m[material], false);
   return s;
 }
@@ -254,23 +391,18 @@ function forward(m: Materials): Section {
   s.frames(bottom + 0.2, FIN_Y - 1.75, 0.14, 0.915);
   s.frames(FIN_Y + 1.75, top - 0.3, 0.14, 0.915);
   s.stringers(48, bottom, top - 0.25, "inside", (phi) => near(phi, FIN_AZIMUTHS, 0.28));
-  const lane = [RACEWAY];
-  const busy = (phi: number) => near(phi, FIN_AZIMUTHS, 0.17);
-  s.stringers(96, bottom + 0.16, top - 0.86, "outside", (phi) => busy(phi) || near(phi, lane, 0.062));
-  s.stringers(96, FIN_Y + 1.06, top - 0.86, "outside", (phi) => !busy(phi));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, bottom + 0.05, bottom + 0.14), m.stringer, "outside", 128);
-  s.raceway(RACEWAY, bottom, top - 0.86);
+  s.raceway(RACEWAY, bottom, 68.5);
+  s.cover(CONDUIT.phi, CONDUIT.line);
+  for (const deg of [46, 134, 198, 314]) s.port(degrees(deg), 68.3, 0.24);
 
   for (const phi of FIN_AZIMUTHS) {
-    const pad = degrees(20);
-    const caught = CATCH_AZIMUTHS.includes(phi);
-    s.at(phi, revolve(ring(RADIUS - 0.005, RADIUS + 0.032, FIN_Y - (caught ? 1.95 : 1), FIN_Y + 1), { start: phi - pad / 2, sweep: pad }), m.stringer, "outside");
     // Forged port, flush with the hull: nothing of the drive stands outside.
     const port = new Group();
     port.rotation.y = phi - Math.PI / 2;
     port.position.y = FIN_Y;
     port.add(mesh(revolve([[0.44, 4.4], [0.7, 4.4], [0.7, 4.56], [0.64, 4.6], [0.44, 4.6]], { segments: 56 }).rotateZ(-Math.PI / 2), m.titanium));
-    if (caught) {
+    port.add(boltCircle(24, 0.62, 0.019, 4.595, m.castDark).rotateZ(-Math.PI / 2));
+    if (CATCH_AZIMUTHS.includes(phi)) {
       const shoulder = catchPoint(m);
       shoulder.position.x = RADIUS;
       port.add(shoulder);
@@ -282,10 +414,14 @@ function forward(m: Materials): Section {
     s.at(phi, drive);
   }
 
-  // Forged pads under the truss feet.
+  // Forged lugs of the truss feet: a dark block at the joint with two prongs down the barrel.
   for (let i = 0; i < TRUSS_BAYS; i++) {
     const phi = (i / TRUSS_BAYS) * TAU;
-    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.8, top - 0.01, 0.34, 0.075), m.machined, "outside");
+    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.42, top - 0.01, 0.3, 0.09), m.gridFin, "outside");
+    for (const x of [-0.11, 0.11]) {
+      const prong = loft([[top - 0.98, 0.03], [top - 0.42, 0.09]].map(([y = 0, h = 0]) => ({ polygon: [[x - 0.04, -0.01], [x - 0.04, h], [x + 0.04, h], [x + 0.04, -0.01]] satisfies P2[], map: onHull(phi, RADIUS, y) })));
+      s.at(phi, prong, m.gridFin, "outside");
+    }
   }
   for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom, top + 1.2, radius, m[material], false);
   const vent = domePoint(top, 1, 0, 1.2, 0.02);
@@ -296,44 +432,47 @@ function forward(m: Materials): Section {
 function hotStage(m: Materials): Section {
   const s = new Section("hotStage", m);
   const [bottom, top] = SECTION_SPAN.hotStage;
-  s.solid(ring(4.452, RADIUS, bottom, bottom + 0.2));
-  s.solid(ring(4.24, RADIUS, top - 0.26, top));
+  s.solid(ring(4.452, RADIUS, bottom, bottom + 0.1));
+  s.solid(ring(4.3, RADIUS, top - 0.24, top));
   // Loose steel cover over the methane dome. It takes the blast of six ship engines.
   const shield: P2[] = domeContour(4.448, bottom + 0.03, 2.13, 30);
-  s.solid(wall(shield, 0.05), m.inconel);
-  for (const [a, b] of [[7, 8], [14, 15], [20, 21]] as const) {
-    const [r0 = 0, y0 = 0] = shield[a] ?? [];
-    const [r1 = 0, y1 = 0] = shield[b] ?? [];
-    const t = 0.16;
-    s.arc([[r0, y0 - 0.02], [r0 + 0.02, y0 + 0.012], [r0 + (r1 - r0) * t + 0.02, y0 + (y1 - y0) * t + 0.012], [r0 + (r1 - r0) * t, y0 + (y1 - y0) * t - 0.02]], m.machined, "outside", 128);
+  const cover = s.solid(wall(shield, 0.05), m.blastDome);
+  for (const { geometry } of [cover.body, cover.wedge]) {
+    const position = geometry.getAttribute("position");
+    const uv = geometry.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) + DOME_PLAN / 2, position.getZ(i) + DOME_PLAN / 2);
   }
 
-  // Twenty feet and twenty heads half a bay apart, two tubes to each.
-  const low = bottom + 0.32;
-  const high = top - 0.26;
+  // Twenty feet and twenty heads half a bay apart, two swaged tubes to each.
+  const low = bottom + 0.16;
+  const high = top - 0.25;
   const pitch = TAU / TRUSS_BAYS;
   for (let i = 0; i < TRUSS_BAYS; i++) {
     const foot = i * pitch;
     const clevis = new Group();
     clevis.rotation.y = foot;
-    for (const x of [-0.13, 0.13]) {
-      clevis.add(mesh(new BoxGeometry(0.05, 0.5, 0.2), m.castDark, [x, bottom + 0.26, RADIUS + 0.075]));
-    }
-    clevis.add(mesh(new BoxGeometry(0.31, 0.1, 0.2), m.castDark, [0, bottom + 0.06, RADIUS + 0.075]));
-    clevis.add(mesh(revolve(ring(0, 0.045, -0.2, 0.2), { segments: 16 }).rotateZ(Math.PI / 2), m.machined, [0, low + 0.04, RADIUS + 0.09]));
-    s.at(foot, clevis, m.castDark, "outside");
+    for (const x of [-0.13, 0.13]) clevis.add(mesh(new BoxGeometry(0.05, 0.3, 0.17), m.gridFin, [x, bottom + 0.14, RADIUS + 0.03]));
+    clevis.add(mesh(revolve(ring(0, 0.04, -0.19, 0.19), { segments: 16 }).rotateZ(Math.PI / 2), m.machined, [0, low, RADIUS + 0.04]));
+    s.at(foot, clevis, m.gridFin, "outside");
     for (const side of [-1, 1]) {
-      const head = foot + (side * pitch) / 2;
-      const middle = foot + (side * pitch) / 4;
-      s.at(middle, rod(polar(foot + side * 0.013, RADIUS + 0.08, low), polar(head - side * 0.045, 4.37, high + 0.02), 0.1, m.stringer, 18), m.stringer, "outside");
+      const from = polar(foot + side * 0.012, RADIUS + 0.04, low);
+      const to = polar(foot + side * (pitch / 2 - 0.016), 4.4, high);
+      const along = (t: number) => from.clone().lerp(to, t);
+      const strut = new Group();
+      strut.add(
+        rod(from, along(0.2), 0.042, m.machined, 18, 0.11),
+        rod(along(0.2), along(0.8), 0.11, m.machined, 18),
+        rod(along(0.8), to, 0.11, m.machined, 18, 0.042),
+      );
+      s.at(foot + (side * pitch) / 4, strut, m.machined, "outside");
     }
     const head = foot + pitch / 2;
-    s.at(head, bar(head, 4.24, top - 0.42, top - 0.25, 0.68, 0.24), m.machined, "outside");
+    s.at(head, bar(head, 4.31, top - 0.33, top - 0.23, 0.3, 0.17), m.machined, "outside");
   }
   // Clamp blocks at the separation plane.
   for (let i = 0; i < 24; i++) {
     const phi = ((i + 0.5) / 24) * TAU;
-    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.2, top - 0.04, 0.2, 0.06), m.machined, "outside");
+    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.17, top - 0.07, 0.16, 0.03), m.machined, "outside");
   }
   return s;
 }

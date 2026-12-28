@@ -1,4 +1,4 @@
-import { BufferGeometry, ExtrudeGeometry, Group, Path, Shape, Vector2, type Material } from "three";
+import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Path, Shape, Vector2, type Material } from "three";
 import { bake, boltCircle, merge, mesh, revolve, ring, type BakedPart, type P2 } from "./kit";
 import type { Materials } from "./materials";
 import { prism } from "./mechanisms/solids";
@@ -13,14 +13,18 @@ const CELL = 0.46;
 const WEB = 0.036;
 const KNEE = 0.24;
 const ROOT = 0.62;
-const TIP_CUT = 0.3;
+const TIP_CUT = 0.6;
+/** Height and pitch of the saw teeth ground into the lower edge of every web and of the frame. */
+const TOOTH = { height: 0.19, pitch: CELL } as const;
+/** Radius of the rounded corners of the outline. */
+const CORNER = 0.16;
 
 /** Swept outline in the x-z plane, relative to rootX. */
 function outline(inset: number): [number, number][] {
   const { width, height } = GRID_FIN;
   const w = width / 2 - inset;
   const h = height - inset;
-  const cut = TIP_CUT + inset * 0.41;
+  const cut = TIP_CUT - inset * (2 - Math.SQRT2);
   return [
     [inset, -w * ROOT],
     [height * KNEE, -w],
@@ -41,7 +45,52 @@ const halfWidthAt = (x: number, inset: number) => {
   return x > corner ? w - (x - corner) : w;
 };
 
-/** Diagonal waffle webs, ground to a blunt knife edge on both faces and clipped to the outline. */
+/** The outline with a short curve in place of every corner. */
+function softened(corners: readonly [number, number][], radius: number): Vector2[] {
+  const points = corners.map(([x, z]) => new Vector2(x, z));
+  return points.flatMap((p, i) => {
+    const before = points.at(i - 1) ?? p;
+    const after = points[(i + 1) % points.length] ?? p;
+    const from = p.clone().add(before.clone().sub(p).setLength(radius));
+    const to = p.clone().add(after.clone().sub(p).setLength(radius));
+    return [0, 0.25, 0.5, 0.75, 1].map((t) => from.clone().lerp(p, t).lerp(p.clone().lerp(to, t), t));
+  });
+}
+
+/**
+ * Row of wedge teeth along +z from the origin, hanging from y = `top`. Each narrows to a blunt edge at its
+ * point, so the row catches light along the bevels.
+ */
+function sawTeeth(length: number, top: number, thickness: number): BufferGeometry {
+  const count = Math.max(1, Math.round(length / TOOTH.pitch));
+  const step = length / count;
+  const root = thickness / 2;
+  const tip = root * 0.45;
+  const position: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const [z0, z1, z2] = [i * step, (i + 0.5) * step, (i + 1) * step];
+    const y = top - TOOTH.height;
+    const [a, b] = [[-root, top, z0], [root, top, z0]];
+    const [c, d] = [[-root, top, z2], [root, top, z2]];
+    const [e, f] = [[-tip, y, z1], [tip, y, z1]];
+    for (const corner of [a, e, c, b, d, f, a, b, f, a, f, e, c, e, f, c, f, d]) position.push(...corner);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Teeth under the middle of the frame, edge by edge. */
+function frameTeeth(top: number): BufferGeometry[] {
+  const loop = outline(RIM / 2);
+  return loop.map(([x0, z0], i) => {
+    const [x1, z1] = loop[(i + 1) % loop.length] ?? [x0, z0];
+    return sawTeeth(Math.hypot(x1 - x0, z1 - z0), top, RIM * 0.9).rotateY(Math.atan2(x1 - x0, z1 - z0)).translate(x0, 0, z0);
+  });
+}
+
+/** Diagonal waffle webs, ground to a blunt knife edge above, toothed below and clipped to the outline. */
 function webs(): BufferGeometry[] {
   const { height, width, depth } = GRID_FIN;
   const parts: BufferGeometry[] = [];
@@ -52,8 +101,9 @@ function webs(): BufferGeometry[] {
     // Crossing webs stop a centimetre apart in height, so their edges never share a plane.
     const h = (depth * (dir === 1 ? 0.95 : 0.91)) / 2;
     const t = WEB / 2;
+    const foot = TOOTH.height - h;
     const section = new Shape(
-      [[-t, -h + 0.03], [-t * 0.55, -h], [t * 0.55, -h], [t, -h + 0.03], [t, h - 0.03], [t * 0.55, h], [-t * 0.55, h], [-t, h - 0.03]].map(
+      [[-t, foot], [t, foot], [t, h - 0.03], [t * 0.55, h], [-t * 0.55, h], [-t, h - 0.03]].map(
         ([x, y]) => new Vector2(x, y),
       ),
     );
@@ -67,11 +117,10 @@ function webs(): BufferGeometry[] {
         } else if (from !== null) {
           const length = (x - step - from) * Math.SQRT2;
           if (length > 0.12) {
-            const g = new ExtrudeGeometry(section, { depth: length, bevelEnabled: false });
-            g.rotateY((dir * Math.PI) / 4 + (dir === 1 ? 0 : Math.PI));
-            if (dir === -1) g.translate(from, 0, -from + c);
-            else g.translate(from, 0, from + c);
-            parts.push(g);
+            for (const g of [new ExtrudeGeometry(section, { depth: length, bevelEnabled: false }), sawTeeth(length, foot, WEB)]) {
+              g.rotateY((dir * Math.PI) / 4 + (dir === 1 ? 0 : Math.PI));
+              parts.push(g.translate(from, 0, dir * from + c));
+            }
           }
           from = null;
         }
@@ -85,12 +134,13 @@ function webs(): BufferGeometry[] {
 export function gridFinLattice(m: Materials, material: Material): Group {
   const g = new Group();
   const { rootX, depth, hubX } = GRID_FIN;
-  const shape = new Shape(outline(0).map(([x, z]) => new Vector2(x, z)));
-  shape.holes.push(new Path(outline(RIM).map(([x, z]) => new Vector2(x, z))));
-  const frame = new ExtrudeGeometry(shape, { depth: depth - 0.05, bevelSize: 0.022, bevelThickness: 0.025, bevelOffset: -0.022, bevelSegments: 1 });
+  const shape = new Shape(softened(outline(0), CORNER));
+  shape.holes.push(new Path(softened(outline(RIM), CORNER - RIM / 2)));
+  const frame = new ExtrudeGeometry(shape, { depth: depth - TOOTH.height - 0.05, bevelSize: 0.022, bevelThickness: 0.025, bevelOffset: -0.022, bevelSegments: 1 });
   frame.translate(0, 0, -depth / 2 + 0.025);
   frame.rotateX(Math.PI / 2);
-  g.add(mesh(frame, material, [rootX, 0, 0]), mesh(merge(webs()), material, [rootX, 0, 0]));
+  const teeth = frameTeeth(TOOTH.height - depth / 2 + 0.01);
+  g.add(mesh(frame, material, [rootX, 0, 0]), mesh(merge([...webs(), ...teeth]), material, [rootX, 0, 0]));
 
   const hub = new Group();
   hub.rotation.z = -Math.PI / 2;
@@ -111,7 +161,7 @@ export function gridFinLattice(m: Materials, material: Material): Group {
   return g;
 }
 
-export function gridFinParts(m: Materials, material: Material = m.titanium): BakedPart[] {
+export function gridFinParts(m: Materials, material: Material = m.gridFin): BakedPart[] {
   const g = gridFinLattice(m, material);
   const shaft = revolve(ring(0.142, GRID_FIN.shaftRadius, -0.1, GRID_FIN.hubX - 0.01), { segments: 40 });
   shaft.rotateZ(-Math.PI / 2);
@@ -123,21 +173,25 @@ export function gridFinParts(m: Materials, material: Material = m.titanium): Bak
 export const CATCH_DROP = 0.74;
 
 /**
- * Forged shoulder under the root of a catch fin. x = 0 is the outer face of the hull and y = 0 the fin
+ * Forged A-frame under the root of a catch fin. x = 0 is the outer face of the hull and y = 0 the fin
  * shaft. Its top stays 5 cm below the fin at full steering.
  */
 export function catchPoint(m: Pick<Materials, "machined" | "titanium">): Group {
   const g = new Group();
   const across = (contour: readonly P2[], z: number, half: number) =>
     prism(contour.map(([x, y]): P2 => [x, -y]), z - half, z + half, { bevel: Math.min(0.02, half * 0.3) }).rotateX(Math.PI / 2);
-  // Load block with a raised end stop, on a backing plate that follows the hull.
+  // Two legs lean from the hull to the load block, tied along the skin. From below they read as a triangle.
+  for (const side of [-1, 1]) {
+    g.add(mesh(prism([[-0.06, side * 0.58], [0.05, side * 0.58], [0.68, side * 0.17], [0.68, 0], [0.5, 0], [-0.06, side * 0.36]], -0.8, -0.58, { bevel: 0.018 }), m.titanium));
+  }
   g.add(
-    mesh(across([[-0.02, -0.57], [0.6, -0.57], [0.6, -0.55], [0.72, -0.55], [0.72, -0.86], [0.62, -0.91], [-0.02, -0.91]], 0, 0.29), m.machined),
-    mesh(across([[-0.1, -0.5], [0.05, -0.5], [0.05, -1.72], [-0.1, -1.72]], 0, 0.44), m.titanium),
+    mesh(prism([[-0.06, -0.5], [0.07, -0.5], [0.07, 0.5], [-0.06, 0.5]], -0.82, -0.57, { bevel: 0.018 }), m.titanium),
+    // Load block with a raised end stop.
+    mesh(across([[0.4, -0.57], [0.66, -0.57], [0.66, -0.55], [0.76, -0.55], [0.76, -0.8], [0.7, -0.87], [0.4, -0.87]], 0, 0.21), m.machined),
   );
-  // Gussets carry the weight down into the doubler.
-  for (const z of [-0.22, 0, 0.22]) {
-    g.add(mesh(across([[0, -0.9], [0.6, -0.9], [0.5, -1.05], [0.06, -1.66], [0, -1.66]], z, 0.03), m.titanium));
+  // Gussets under the legs carry the weight down into the barrel.
+  for (const z of [-0.14, 0.14]) {
+    g.add(mesh(across([[-0.04, -0.79], [0.62, -0.79], [0.6, -0.89], [0.06, -1.36], [-0.04, -1.36]], z, 0.035), m.titanium));
   }
   return g;
 }

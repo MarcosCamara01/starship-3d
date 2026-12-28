@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from "three";
 import { DOME_HEIGHT, RADIUS, RING_HEIGHT, SECTION_SPAN, sectionLift, VEHICLE_WEDGE, WALL } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
-import { baked, domeContour, mesh, pipe, polar, revolve, ring, SplitSolid, TAU, wall, type P2 } from "../kit";
+import { baked, domeContour, merge, mesh, pipe, polar, revolve, ring, SplitSolid, TAU, wall, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { bar, cover, loft, offsetContour, onHull, patch, perforatedArc } from "./shapes";
 
@@ -28,6 +28,9 @@ const onPanel = (phi: number) => {
 };
 
 type Where = "outside" | "inside";
+
+/** Station of a long cover on the hull: height on the vehicle, then width and rise of the cover there. */
+export type CoverStation = readonly [y: number, width: number, rise: number];
 
 /**
  * One axial slice of the vehicle. Static detail is collected as trees and baked by `finish`:
@@ -72,8 +75,8 @@ export class Section {
   }
 
   /** Another ring of the casing that opens together with the hull. */
-  solid(profile: readonly P2[], material: Material = this.m.steel): void {
-    this.split(profile, material, 128, this.outside, this.panel);
+  solid(profile: readonly P2[], material: Material = this.m.steel): SplitSolid {
+    return this.split(profile, material, 128, this.outside, this.panel);
   }
 
   /** Tank dome with its weld ring. It is sectioned by the cutaway but stays whole when exploded. */
@@ -90,11 +93,12 @@ export class Section {
   }
 
   /** The two halves join the baked trees, which keeps a section to one draw call per material. */
-  private split(profile: readonly P2[], material: Material, segments: number, body: Group, wedge: Group): void {
+  private split(profile: readonly P2[], material: Material, segments: number, body: Group, wedge: Group): SplitSolid {
     const s = new SplitSolid({ profile, material, cap: this.m.cutFace, wedge: VEHICLE_WEDGE, segments });
     s.wedge.material = [material, this.m.cutFace];
     body.add(s.body);
     wedge.add(s.wedge);
+    return s;
   }
 
   /** Solid of revolution fixed to the hull, split at the panel with sectioned ends. */
@@ -130,14 +134,14 @@ export class Section {
     }
   }
 
-  /** Evenly spaced upright stiffeners. */
-  stringers(count: number, bottom: number, top: number, where: Where, skip: (phi: number) => boolean = () => false): void {
+  /** Evenly spaced upright stiffeners. `bold` ones stand proud enough to read from across the pad. */
+  stringers(count: number, bottom: number, top: number, where: Where, skip: (phi: number) => boolean = () => false, bold = false): void {
     const outside = where === "outside";
     for (let i = 0; i < count; i++) {
       const phi = ((i + 0.5) / count) * TAU;
       if (skip(phi)) continue;
       const g = outside
-        ? bar(phi, RADIUS - 0.005, bottom, top, 0.055, 0.062)
+        ? bar(phi, RADIUS - 0.005, bottom, top, bold ? 0.1 : 0.055, bold ? 0.1 : 0.062)
         : bar(phi, INNER_RADIUS - 0.002, bottom, top, 0.045, -0.07);
       this.at(phi, g, this.m.stringer, where);
     }
@@ -167,6 +171,42 @@ export class Section {
       const strap = [y, y + 0.07].map((at) => ({ polygon: cover(width + 0.09, height + 0.018), map: onHull(phi, RADIUS, at) }));
       this.at(phi, loft(strap), this.m.steel, "outside");
     }
+  }
+
+  /**
+   * Long cover whose width and height change along the hull. `line` lists its stations bottom to top over
+   * the whole vehicle, and the section draws its own length of it.
+   */
+  cover(phi: number, line: readonly CoverStation[], material: Material = this.m.stringer): void {
+    const [bottom, top] = SECTION_SPAN[this.id];
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1];
+      const b = line[i];
+      if (!a || !b || b[0] <= bottom || a[0] >= top) continue;
+      const ends = [Math.max(a[0], bottom), Math.min(b[0], top)].map((y) => {
+        const t = (y - a[0]) / (b[0] - a[0]);
+        return { polygon: cover(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t), map: onHull(phi, RADIUS, y) };
+      });
+      this.at(phi, loft(ends), material, "outside");
+    }
+  }
+
+  /** Round fitting on the skin: a bolted flange around a dark bore. */
+  port(phi: number, y: number, radius: number): void {
+    const { m } = this;
+    const g = new Group();
+    g.rotation.y = phi;
+    const seat = Math.sqrt(RADIUS ** 2 - radius ** 2);
+    const face = RADIUS + 0.02;
+    const turned = (profile: readonly P2[], material: Material) => g.add(mesh(revolve(profile, { segments: 32 }).rotateX(Math.PI / 2), material, [0, y, 0]));
+    turned([[radius * 0.55, seat - 0.02], [radius, seat - 0.02], [radius, face], [radius * 0.55, face]], m.stringer);
+    turned([[0, seat - 0.02], [radius * 0.55, seat - 0.02], [radius * 0.55, face - 0.012], [0, face - 0.012]], m.castDark);
+    const heads = Array.from({ length: 12 }, (_, i) => {
+      const p = polar((i / 12) * TAU, radius * 0.8);
+      return revolve(ring(0, 0.018, face, face + 0.014), { segments: 6 }).rotateX(Math.PI / 2).translate(p.x, y + p.z, 0);
+    });
+    g.add(mesh(merge(heads), m.castDark));
+    this.at(phi, g, m.stringer, "outside");
   }
 
   /**
@@ -242,6 +282,8 @@ export class Section {
     for (const child of [...parts.panel.children, ...parts.domeCut.children]) {
       if (!(child instanceof Mesh)) continue;
       const own: Material = child.material.clone();
+      // Material.clone drops shader hooks, and the thermal overlay lives in one.
+      own.onBeforeCompile = child.material.onBeforeCompile;
       child.material = own;
       this.fading.push(own);
     }
