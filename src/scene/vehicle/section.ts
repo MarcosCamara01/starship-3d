@@ -1,5 +1,5 @@
-import { BoxGeometry, Group, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from "three";
-import { DOME_HEIGHT, RADIUS, RING_HEIGHT, SECTION_SPAN, sectionLift, VEHICLE_WEDGE, WALL } from "../../dimensions";
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Vector3, type Material, type Object3D } from "three";
+import { DOME_HEIGHT, RADIUS, RING_HEIGHT, RING_WELD, SECTION_SPAN, SHIP_SECTIONS, sectionLift, VEHICLE_WEDGE, WALL } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
 import { baked, domeContour, mesh, pipe, polar, revolve, ring, SplitSolid, TAU, wall, type P2 } from "../kit";
 import type { Materials } from "../materials";
@@ -22,6 +22,9 @@ const DOME_WALL = 0.06;
 const DOME_RADIUS = INNER_RADIUS - 0.01;
 
 export const degrees = (d: number) => (d * Math.PI) / 180;
+/** Azimuths of the closing welds, which alternate from ring to ring. Read off photographs of S43 and B23. */
+const BOOSTER_SEAMS = [degrees(289), degrees(110)] as const;
+const SHIP_SEAMS = [degrees(238), degrees(122)] as const;
 const onPanel = (phi: number) => {
   const a = ((phi % TAU) + TAU) % TAU;
   return a > WEDGE_START && a < WEDGE_END;
@@ -57,8 +60,8 @@ export class Section {
   }
 
   /** Outer skin, listed bottom to top, with its duller lining. */
-  hull(contour: readonly P2[], segments = 128): void {
-    this.solid(wall(contour, WALL));
+  hull(contour: readonly P2[], material: Material = this.m.steel, segments = 128): void {
+    this.solid(wall(contour, WALL), material);
     const lining = offsetContour(contour, -WALL - 0.01);
     for (const [part, into] of [[BODY, this.inside], [PANEL, this.panel]] as const) {
       const steps = Math.round((segments * part.sweep) / TAU);
@@ -66,9 +69,71 @@ export class Section {
     }
   }
 
-  barrel(): void {
-    const [bottom, top] = SECTION_SPAN[this.id];
+  /** Steel rings from `bottom` to the top of the section. The closing weld changes sides from ring to ring. */
+  barrel(bottom: number = SECTION_SPAN[this.id][0]): void {
+    const top = SECTION_SPAN[this.id][1];
     this.hull([[RADIUS, bottom], [RADIUS, top]]);
+    const seams = SHIP_SECTIONS.includes(this.id) ? SHIP_SEAMS : BOOSTER_SEAMS;
+    for (let ring = Math.floor((bottom - RING_WELD) / RING_HEIGHT); ring * RING_HEIGHT + RING_WELD < top; ring++) {
+      const y = ring * RING_HEIGHT + RING_WELD;
+      const [from, to] = [Math.max(bottom, y + 0.03), Math.min(top, y + RING_HEIGHT - 0.03)];
+      if (to - from > 0.2) this.decal(seams[ring % 2 === 0 ? 0 : 1], [[from, 0.09], [to, 0.09]], this.m.seam, 0.004);
+    }
+  }
+
+  /**
+   * Paint or thin plate that follows the hull. `outline` lists [y, half width] from the bottom up. The part
+   * over the leeward panel leaves with the panel. UVs fill the unit square of the widest row.
+   */
+  decal(phi: number, outline: readonly P2[], material: Material, proud = 0.008): void {
+    const r = RADIUS + proud;
+    const widest = Math.max(...outline.map(([, half]) => half));
+    const [low, high] = [outline[0]?.[0] ?? 0, outline.at(-1)?.[0] ?? 1];
+    // Rows close enough together that no cell of a slanted edge spans a chord of the hull.
+    const rows = outline.flatMap(([y, half], i): P2[] => {
+      const [y0, half0] = outline[i - 1] ?? [y, half];
+      const cuts = Math.max(1, Math.ceil(Math.abs(half - half0) / 0.06));
+      return Array.from({ length: i === 0 ? 1 : cuts }, (_, k): P2 => {
+        const t = i === 0 ? 1 : (k + 1) / cuts;
+        return [y0 + (y - y0) * t, half0 + (half - half0) * t];
+      });
+    });
+    for (const [part, into] of [[BODY, this.outside], [PANEL, this.panel]] as const) {
+      const contour = rows.map(([y, half]) => {
+        const clip = (a: number) => {
+          // Angles measured from the middle of this part, so neither range wraps.
+          const middle = part.start + part.sweep / 2;
+          const turn = Math.atan2(Math.sin(phi - middle), Math.cos(phi - middle)) + a / RADIUS;
+          return middle + Math.max(-part.sweep / 2, Math.min(part.sweep / 2, turn));
+        };
+        return { y, from: clip(-half), to: clip(half) };
+      });
+      if (contour.every(({ from, to }) => to - from < 1e-6)) continue;
+      const steps = Math.max(2, Math.ceil(widest / 0.12));
+      const position: number[] = [];
+      const normal: number[] = [];
+      const uv: number[] = [];
+      const index: number[] = [];
+      contour.forEach(({ y, from, to }, j) => {
+        for (let i = 0; i <= steps; i++) {
+          const at = from + ((to - from) * i) / steps;
+          const off = Math.atan2(Math.sin(at - phi), Math.cos(at - phi)) * RADIUS;
+          position.push(Math.sin(at) * r, y, Math.cos(at) * r);
+          normal.push(Math.sin(at), 0, Math.cos(at));
+          uv.push(0.5 + off / (2 * widest), (y - low) / (high - low));
+          if (j === 0 || i === steps) continue;
+          const b = j * (steps + 1) + i;
+          const a = b - steps - 1;
+          index.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+      });
+      const g = new BufferGeometry();
+      g.setAttribute("position", new Float32BufferAttribute(position, 3));
+      g.setAttribute("normal", new Float32BufferAttribute(normal, 3));
+      g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      into.add(mesh(g, material));
+    }
   }
 
   /** Another ring of the casing that opens together with the hull. */

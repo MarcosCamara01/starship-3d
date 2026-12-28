@@ -33,11 +33,12 @@ export type EngineDetail = "low" | "mid" | "high";
 
 /**
  * Closed Raptor 3 as merged geometry, ready for `Instances`. Origin is the gimbal pivot, nozzle along -y.
- * It shares its contours with the isolated Raptor assembly, so both read as the same engine.
+ * It shares its contours with the isolated Raptor assembly, so both read as the same engine. The flight
+ * engines wear black insulation; the isolated plate shows them bare.
  */
 export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materials): BakedPart[] {
   const g = new Group();
-  const e = engineMaterials(m);
+  const e = { ...engineMaterials(m), casing: m.castDark, ...(kind === "seaLevel" && { jacket: m.blackPaint }) };
   const high = detail === "high";
   const mid = detail === "mid";
   const pick = (low: number, middle: number, fine: number) => (high ? fine : mid ? middle : low);

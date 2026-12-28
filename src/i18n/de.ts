@@ -144,7 +144,6 @@ export const de: Messages = {
     "Payload Bay Deck": "Boden der Nutzlastbucht",
     "Avionics Cabinets": "Avionikschränke",
     "Slot Door": "Schlitztor",
-    "Lift Point": "Anschlagpunkt",
     "Slosh Baffles": "Schwallbleche",
     "Ring Frames & Stringers": "Ringspante & Stringer",
     "Methane Tank Dome": "Oberer Methantankboden",
@@ -282,7 +281,7 @@ export const de: Messages = {
       title: "Nasenkonus & Landetanks",
       summary: "Ogive aus Stahl. Sie trägt an der Spitze des Schiffs den Treibstoff für die Landung.",
       body: [
-        "Die Nase besteht aus gepressten Edelstahlsegmenten, die zu einer Ogive verschweißt sind. Hitzeschutzkacheln bedecken die luvseitige Hälfte. Die leeseitige Hälfte bleibt blank.",
+        "Die Nase besteht aus gepressten Edelstahlsegmenten, die zu einer Ogive verschweißt sind. Hitzeschutzkacheln bedecken die Luvseite, reichen auf beiden Seiten weit herum und umschließen die ganze Spitze. Der Rest der Leeseite bleibt blank.",
         "Der Landetank für Sauerstoff füllt die Spitze als Kegel und teilt sich die Wand mit dem Rumpf. Der Landetank für Methan ist eine Kugel direkt darunter. Sie enthalten den Treibstoff für die Landebrennphase, getrennt von den fast leeren Haupttanks. Ihre Masse an der Spitze verlagert außerdem den Schwerpunkt für den Abstieg in Bauchlage nach vorn.",
       ],
       specs: [

@@ -144,7 +144,6 @@ export const fr: Messages = {
     "Payload Bay Deck": "Plancher de la soute",
     "Avionics Cabinets": "Baies avioniques",
     "Slot Door": "Porte de la fente",
-    "Lift Point": "Point de levage",
     "Slosh Baffles": "Chicanes anti-ballottement",
     "Ring Frames & Stringers": "Cadres et lisses",
     "Methane Tank Dome": "Fond du réservoir de méthane",
@@ -283,7 +282,7 @@ export const fr: Messages = {
       title: "Ogive et réservoirs secondaires",
       summary: "Ogive d’acier qui porte les ergols d’atterrissage à la pointe du vaisseau.",
       body: [
-        "L’ogive est faite de fuseaux d’acier inoxydable emboutis et soudés. Les tuiles du bouclier thermique couvrent la moitié au vent. La moitié sous le vent reste nue.",
+        "L’ogive est faite de fuseaux d’acier inoxydable emboutis et soudés. Les tuiles du bouclier thermique couvrent la face au vent, débordent largement des deux côtés et enveloppent toute la pointe. Le reste de la face sous le vent est nu.",
         "Le réservoir secondaire d’oxygène remplit la pointe en forme de cône et partage sa paroi avec la coque. Celui de méthane est une sphère placée juste au-dessous. Ils contiennent les ergols de l’allumage d’atterrissage, à l’écart des réservoirs principaux presque vides. Leur masse à la pointe déplace aussi le centre de gravité vers l’avant pour la descente à plat ventre.",
       ],
       specs: [

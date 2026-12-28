@@ -199,10 +199,7 @@ export function createGridFin(shared: Materials): Assembly {
   machine.scale.setScalar(SCALE);
   root.add(baked(buildHull(m)), machine);
 
-  const weldment = shared.inconel.clone();
-  weldment.color.set("#99938a");
-  weldment.roughness = 0.62;
-  const fin = baked(gridFinLattice(m, weldment));
+  const fin = baked(gridFinLattice(m, shared.blackPaint));
   root.add(fin);
   const shaft = buildShaft(m);
   const bull = buildBull(m);

@@ -143,7 +143,6 @@ export const pt: Messages = {
     "Payload Bay Deck": "Piso da baia de carga",
     "Avionics Cabinets": "Armários de aviônica",
     "Slot Door": "Comporta da fenda",
-    "Lift Point": "Ponto de içamento",
     "Slosh Baffles": "Anteparos quebra-ondas",
     "Ring Frames & Stringers": "Cavernas e longarinas",
     "Methane Tank Dome": "Domo do tanque de metano",
@@ -281,7 +280,7 @@ export const pt: Messages = {
       title: "Nariz e tanques auxiliares",
       summary: "Ogiva de aço que leva o propelente de pouso na ponta da nave.",
       body: [
-        "O nariz é feito de gomos de aço inoxidável estampado, soldados em forma de ogiva. Ladrilhos do escudo térmico cobrem a metade a barlavento. A metade a sotavento fica nua.",
+        "O nariz é feito de gomos de aço inoxidável estampado, soldados em forma de ogiva. Ladrilhos do escudo térmico cobrem o lado a barlavento, passam bem além das duas bordas e revestem toda a ponta. O resto do lado a sotavento fica nu.",
         "O tanque auxiliar de oxigênio preenche a ponta em forma de cone e compartilha sua parede com o casco. O tanque auxiliar de metano é uma esfera logo abaixo. Eles guardam o propelente para a queima de pouso, longe dos tanques principais quase vazios. Sua massa na ponta também desloca o centro de gravidade para a frente na descida ventral.",
       ],
       specs: [

@@ -7,7 +7,7 @@ import { CATCH_Y, FIN_Y, type Booster } from "./booster";
 import { AFT_FLAP, flapCentre, FORWARD_FLAP } from "./flaps";
 import { degrees, INNER_RADIUS, type Section } from "./section";
 import { DECK, FIRST } from "./payload";
-import { CATCH_PIN_Y, DOCKING, LIFT_POINT_Y, TRANSFER_PORT_Y, type Ship } from "./ship";
+import { CATCH_PIN_Y, DISCONNECT_Y, DOCKING, type Ship } from "./ship";
 
 interface SkinSpot {
   section: SectionId;
@@ -82,7 +82,7 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     on("Header Tank Struts", inner("shipNose"), 238, 2.4, 118.55),
     on("Header Feed Lines", inner("shipNose"), 316, 3.25, 113.2),
     on("Nose Ring Frames", inner("shipNose"), 252, 3.98, 115.3),
-    skin("Ogive Steel Shell", outer("shipNose"), 124, shipOuterRadius(119.4), 119.4),
+    skin("Ogive Steel Shell", outer("shipNose"), 150, shipOuterRadius(119.4), 119.4),
     { text: "Forward Flap", object: ship.forwardFlap, local: flapCentre(FORWARD_FLAP) },
     skin("Heat-Shield Tiles", shield(4), 86, shipOuterRadius(117.4), 117.4),
 
@@ -91,13 +91,12 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     on("Payload Bay Deck", inner("shipBay"), 232, 4, DECK),
     on("Avionics Cabinets", inner("shipBay"), 300, 3.95, 111.4),
     on("Slot Door", find("shipBay").leeward, 180, RADIUS, FIRST + 0.1),
-    skin("Ship Catch Fitting", outer("shipBay"), 112, RADIUS + 0.83, CATCH_PIN_Y),
+    skin("Ship Catch Fitting", outer("shipBay"), 90, RADIUS + 0.44, CATCH_PIN_Y + 0.1),
     skin("Attitude Thrusters", find("shipBay").leeward, 137, RADIUS + 0.23, SECTION_SPAN.shipBay[1] - 2.55),
-    skin("Ship Quick Disconnect", find("shipAft").leeward, 180, RADIUS + 0.24, SECTION_SPAN.shipAft[0] + 2.4),
+    skin("Ship Quick Disconnect", find("shipAft").leeward, 180, RADIUS + 0.17, DISCONNECT_Y + 0.4),
     skin("Docking Drogue", find("shipAft").leeward, DOCKING.aft.azimuths[0], RADIUS + 0.16, DOCKING.aft.y),
     skin("Docking Drogue", find("shipBay").leeward, DOCKING.bay.azimuths[1], RADIUS + 0.16, DOCKING.bay.y),
-    skin("Propellant Transfer Port", find("shipAft").leeward, 180, RADIUS + 0.2, TRANSFER_PORT_Y),
-    skin("Lift Point", outer("shipBay"), 112, RADIUS + 0.4, LIFT_POINT_Y),
+    skin("Propellant Transfer Port", find("shipAft").leeward, 180, RADIUS + 0.17, DISCONNECT_Y - 0.02),
 
     on("Slosh Baffles", inner("shipCh4"), 236, 3.6, 97.75),
     on("Ring Frames & Stringers", inner("shipCh4"), 252, wall, 96.9),
@@ -109,7 +108,7 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     on("Slosh Baffles", inner("shipLox"), 236, 3.6, 85.85),
     on("LOX Header Line", inner("shipLox"), 316, 3.25, 89.2),
     on("LOX Sump & Vortex Vanes", inner("shipLox"), 200, 1, 78.35),
-    on("Cable Raceway", find("shipLox").leeward, 214, RADIUS + 0.15, 89),
+    on("Cable Raceway", find("shipLox").leeward, 195, RADIUS + 0.15, 89),
 
     { text: "Aft Flap", object: ship.aftFlap, local: flapCentre(AFT_FLAP) },
     { text: "Flap Hinge Barrel", object: ship.aftFlap, local: new Vector3(0, 7.2, 0) },
@@ -125,7 +124,7 @@ export function createLabels(find: (id: SectionId) => Section, ship: Ship, boost
     skin("Grid Fin", outer("boosterFwd"), 90, RADIUS + 3.2, FIN_Y),
     on("Internal Fin Drive", inner("boosterFwd"), 270, 3.2, FIN_Y + 0.5),
     skin("Integrated Catch Point", outer("boosterFwd"), 90, RADIUS + 0.65, CATCH_Y),
-    skin("External Stringers", outer("boosterFwd"), 127, RADIUS + 0.06, 67.6),
+    skin("External Stringers", outer("boosterCh4"), 127, RADIUS + 0.06, 46.85),
     on("Methane Tank Dome", inner("boosterFwd"), 129, 3.4, 71.3),
 
     on("Ring Frames & Stringers", inner("boosterCh4"), 252, wall, 58.6),

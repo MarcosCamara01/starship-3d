@@ -143,7 +143,6 @@ export const it: Messages = {
     "Payload Bay Deck": "Piano del vano di carico",
     "Avionics Cabinets": "Armadi dell’avionica",
     "Slot Door": "Portello della fessura",
-    "Lift Point": "Punto di sollevamento",
     "Slosh Baffles": "Setti antisciabordio",
     "Ring Frames & Stringers": "Ordinate e correnti",
     "Methane Tank Dome": "Fondo del serbatoio metano",
@@ -281,7 +280,7 @@ export const it: Messages = {
       title: "Muso e serbatoi ausiliari",
       summary: "Ogiva in acciaio che porta il propellente di atterraggio sulla punta della nave.",
       body: [
-        "Il muso è fatto di spicchi di acciaio inossidabile stampato, saldati a formare un’ogiva. Le piastrelle dello scudo termico coprono la metà sopravvento. La metà sottovento resta nuda.",
+        "Il muso è fatto di spicchi di acciaio inossidabile stampato, saldati a formare un’ogiva. Le piastrelle dello scudo termico coprono il lato sopravvento, avvolgono ampiamente i due bordi e rivestono tutta la punta. Il resto del lato sottovento è nudo.",
         "Il serbatoio ausiliario dell’ossigeno riempie la punta a forma di cono e condivide la parete con lo scafo. Quello del metano è una sfera subito sotto. Tengono il propellente per l’accensione di atterraggio lontano dai serbatoi principali, ormai quasi vuoti. La loro massa sulla punta sposta inoltre in avanti il baricentro per la discesa di pancia.",
       ],
       specs: [

@@ -13,7 +13,6 @@ export const LABELS = [
   "Payload Bay Deck",
   "Avionics Cabinets",
   "Slot Door",
-  "Lift Point",
   "Slosh Baffles",
   "Ring Frames & Stringers",
   "Methane Tank Dome",
@@ -290,7 +289,7 @@ export const en = {
       title: "Nose Cone & Header Tanks",
       summary: "Steel ogive that carries the landing propellant at the tip of the ship.",
       body: [
-        "The nose is built from stamped stainless steel gores welded into an ogive. Heat shield tiles cover the windward half. The leeward half stays bare.",
+        "The nose is built from stamped stainless steel gores welded into an ogive. Heat shield tiles cover the windward side, wrap well past both edges and close all the way round at the tip. The rest of the leeward side stays bare.",
         "The oxygen header tank fills the tip as a cone and shares its wall with the hull. The methane header tank is a sphere just below it. They hold the propellant for the landing burn, away from the nearly empty main tanks. Their mass at the tip also moves the center of gravity forward for the belly-first descent.",
       ],
       specs: [

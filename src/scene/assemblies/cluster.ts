@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, ExtrudeGeometry, Group, Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, Vector3, type Object3D } from "three";
+import { Box3, BoxGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Path, Quaternion, Shape, Vector3, type Object3D } from "three";
 import { BOOSTER_ENGINES, DOWNCOMER_NECK, RADIUS, RAPTOR, WALL } from "../../dimensions";
 import type { Assembly, EngineGroup } from "../../types";
 import { clamp01, engineMatrix, Instances, merge, mesh, pipe, polar, ringPlacements, TAU, type P2 } from "../kit";
@@ -24,12 +24,13 @@ import {
   type Sector,
 } from "../propulsion/shapes";
 import { raptorExterior } from "../raptorExterior";
+import { AFT_BAND, bandFittings, bandHoop, bandHoops } from "../vehicle/aftBand";
 
 /** Engine exit plane at y = 0, gimbal pivots at GIMBAL_Y, as on the vehicle. */
 const DEG = Math.PI / 180;
 const GIMBAL_Y = BOOSTER_ENGINES.gimbalY;
 const PLATE = { bottom: GIMBAL_Y + 0.2, top: GIMBAL_Y + 0.31, hub: 1.35, rim: RADIUS - WALL - 0.085 } as const;
-const SKIRT = { bottom: 2.45, top: 5.05 } as const;
+const SKIRT = { bottom: AFT_BAND.bottom, top: AFT_BAND.top } as const;
 /** Both edges fall midway between engines, so no port or feed line is cut. */
 const CUT = opening(-45, 63);
 const LOX_RING = { radius: 3.12, y: 3.98, tube: 0.2 } as const;
@@ -134,7 +135,8 @@ export function createCluster(m: Materials): Assembly {
     }
     return { ...ring, spots, real, pale, anchor, drives };
   });
-  const plume = new Plume({ exitRadius: RAPTOR.exitRadius - 0.03, length: 3.2, exitY: RAPTOR.y.exit, count: SPOTS.length });
+  const plume = new Plume({ exitRadius: RAPTOR.exitRadius - 0.03, length: 3.2, exitY: RAPTOR.y.exit, count: SPOTS.length, spread: RADIUS });
+  plume.flame.y = 0;
   root.add(plume.group);
 
   /* ---------- Puck ---------- */
@@ -170,9 +172,11 @@ export function createCluster(m: Materials): Assembly {
             [[RADIUS, SKIRT.top], [RADIUS, SKIRT.bottom]],
             [[RADIUS - WALL, SKIRT.top], [RADIUS - WALL, SKIRT.bottom]],
             s,
-            { skin: m.steel, wet: m.stringer, cap: m.cutFace },
+            { skin: m.blackPaint, wet: m.stringer, cap: m.cutFace },
             160,
           ),
+          ...bandHoops().map((hoop) => new Mesh(bandHoop(hoop, s.start, s.sweep), [m.blackPaint, m.cutFace])),
+          ...bandFittings(m).filter(({ phi }) => inSector(phi, s)).map(({ geometry, material }) => mesh(geometry, material)),
         );
         for (const y of [SKIRT.bottom + 0.05, 3.9, SKIRT.top - 0.05]) g.add(frameRing(y, s, m, e.ground));
         const stringers = azimuths(60, s, 0.012, 0.02).map((phi) => {
@@ -239,6 +243,7 @@ export function createCluster(m: Materials): Assembly {
   return {
     root,
     labels: callouts.labels,
+    flames: [plume.flame],
     focus: { cluster: [root] },
     view: { azimuth: 22, elevation: -30 },
     cutawayView: { azimuth: 22, elevation: 24 },

@@ -1,29 +1,45 @@
-import { BoxGeometry, Group, Matrix4, Quaternion, TorusGeometry, Vector3 } from "three";
-import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
-import type { SectionId, SimFrame } from "../../types";
+import { BoxGeometry, CylinderGeometry, Group, Matrix4, Quaternion, TorusGeometry, Vector3, type Material } from "three";
+import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, RING_HEIGHT, RING_WELD, SECTION_SPAN } from "../../dimensions";
+import type { Flame, SectionId, SimFrame } from "../../types";
 import { domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
 import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
 import { raptorExterior } from "../raptorExterior";
+import { AFT_BAND, bandFittings, bandHoops } from "./aftBand";
 import { EngineBank, seats } from "./engines";
+import { hullMark } from "./hullMark";
+import { hullPort } from "./hullPort";
 import { degrees, domePoint, INNER_RADIUS, Section } from "./section";
-import { bar, loft, onHull } from "./shapes";
+import { bar, loft } from "./shapes";
 
-/** One raceway on the tower side. It leaves the methane tank and joins a tall chine halfway down. */
-const RACEWAY = degrees(178);
-/** Fairings for bottles, batteries and avionics. The pair beside the raceway is taller and closer together. */
+/** Pipes and cables on the tower side, between the tall chines and over the full height of the tanks. */
+const RACEWAY = { pipe: degrees(178.5), cover: degrees(184.6) } as const;
+/** Fairings for bottles, batteries and avionics. The pair beside the raceway is taller. */
 const CHINES = [
-  { phi: degrees(160), top: 36.8 },
-  { phi: degrees(200), top: 36.8 },
+  { phi: degrees(154), top: 36.8 },
+  { phi: degrees(206), top: 36.8 },
   { phi: degrees(59), top: 28.8 },
   { phi: degrees(301), top: 28.8 },
 ] as const;
-const CHINE_AZIMUTHS = CHINES.map((c) => c.phi);
-const CHINE_FOOT = 4.95;
-const RACEWAY_FOOT = 34.4;
-/** Propellant plates for the launch mount, one per liquid. */
-const QUICK_DISCONNECTS = [degrees(79), degrees(101)];
+const CHINE_FOOT = AFT_BAND.top;
+/** Half width at the hull, taper of the outer face, depth, length of the head ramp, and the cut-back foot. */
+const CHINE = { half: 0.475, lean: 0.9, depth: 1.3, ramp: 2.6, foot: { depth: 0.76, rise: 0.8 } } as const;
+/** Propellant plates for the launch mount, one per liquid. Their azimuth is estimated: photographs only place them on the tower side. */
+const QUICK_DISCONNECTS = [degrees(169.5), degrees(191.5)];
+const MARK = { phi: degrees(257), y: 7.1, height: 0.5 } as const;
+/** Black heat-resistant panel over the aft end, [y, half width]. It reaches from the band to the first girth weld. */
+const PANEL_TOP = Math.ceil((AFT_BAND.top - RING_WELD) / RING_HEIGHT) * RING_HEIGHT + RING_WELD;
+const PANEL_CORNER = 0.14;
+const panelHalf = (y: number) => {
+  const flank = 3.1 - (1.05 * (y - AFT_BAND.top)) / (PANEL_TOP - AFT_BAND.top);
+  const into = Math.max(0, y - PANEL_TOP + PANEL_CORNER);
+  return flank - PANEL_CORNER + Math.sqrt(Math.max(0, PANEL_CORNER ** 2 - into ** 2));
+};
+const PANEL: readonly P2[] = [
+  AFT_BAND.top,
+  ...Array.from({ length: 7 }, (_, i) => PANEL_TOP - PANEL_CORNER * (1 - Math.sin((i / 6) * (Math.PI / 2)))),
+].map((y): P2 => [y, panelHalf(y)]);
 /** Three fins in a T: the rudder windward, the catch pair in line with the tower arms. */
 export const FIN_AZIMUTHS = [0, 90, 270].map(degrees);
 const CATCH_AZIMUTHS = [90, 270].map(degrees);
@@ -40,51 +56,95 @@ const ENGINE_DROP = 5;
 const near = (phi: number, targets: readonly number[], reach: number) =>
   targets.some((t) => Math.abs(Math.atan2(Math.sin(phi - t), Math.cos(phi - t))) < reach);
 
-function chine(section: Section, phi: number, bottom: number, top: number, tapered: "top" | "bottom"): void {
-  const count = 16;
-  const run = tapered === "top" ? 4.2 : 0.8;
-  const stations = Array.from({ length: count + 1 }, (_, i) => {
-    // Stations crowd into the tapered end, where the section changes.
-    const along = tapered === "top" ? 1 - (1 - i / count) ** 2 : (i / count) ** 2;
-    const y = bottom + (top - bottom) * along;
-    const left = Math.min(1, (tapered === "top" ? top - y : y - bottom) / run);
-    const k = Math.max(0.04, Math.sqrt(1 - (1 - left) ** 2));
-    const w = 0.62 * (0.45 + 0.55 * k);
-    const h = 1.1 * k;
-    const polygon: P2[] = [
-      [-w, -0.01],
-      ...Array.from({ length: 13 }, (_, j): P2 => {
-        const a = Math.PI * (1 - j / 12);
-        return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.62 * w, 0.004 + h * Math.sin(a) ** 0.62];
-      }),
-      [w, -0.01],
-    ];
-    return { polygon, map: onHull(phi, RADIUS, y) };
-  });
-  section.at(phi, loft(stations), section.m.stringer, "outside");
+/** Depth of a chine at height `y`: cut back at the foot, square along its length, ramped flat into the hull. */
+function chineDepth(y: number, top: number): number {
+  const { depth, foot, ramp } = CHINE;
+  const heel = Math.min(1, (y - CHINE_FOOT) / foot.rise);
+  const nose = Math.min(1, (top - y) / ramp);
+  return Math.min(foot.depth + (depth - foot.depth) * heel, 0.05 + (depth - 0.05) * nose);
 }
+
+/** One faceted length of a chine, folded from ribbed sheet. Stations in pairs keep the bends crisp. */
+function chine(section: Section, phi: number, bottom: number, top: number, end: number): void {
+  const { m } = section;
+  const { half, lean, ramp } = CHINE;
+  const bend = end - ramp;
+  const heights = bend > bottom && bend < top ? [bottom, bend - 0.004, bend, top] : [bottom, top];
+  const solid = loft(
+    heights.map((y) => {
+      const depth = chineDepth(y, end);
+      return {
+        polygon: [[-half, -0.05], [-half * lean, depth], [half * lean, depth], [half, -0.05]] satisfies P2[],
+        map: (across, out) => new Vector3(across, y, RADIUS + out),
+      };
+    }),
+  );
+  // Ribs lie at vehicle heights, so they run on from section to section.
+  const { position, uv } = solid.attributes;
+  if (position && uv) for (let i = 0; i < position.count; i++) uv.setY(i, position.getY(i));
+  section.at(phi, solid.rotateY(phi), m.sheet, "outside");
+  // Flange riveted to the hull on both sides.
+  for (const side of [-1, 1]) {
+    const flange = phi + (side * (half + 0.03)) / RADIUS;
+    section.at(flange, bar(flange, RADIUS - 0.005, bottom, Math.min(top, end - 0.1), 0.075, 0.016), m.stringer, "outside");
+  }
+}
+
+/** Vent grille near the head of a chine, let into the ramp. */
+function chineVent(section: Section, phi: number, end: number): void {
+  const { m } = section;
+  const tilt = Math.atan2(CHINE.depth, CHINE.ramp);
+  const g = new Group();
+  g.rotation.y = phi;
+  const plate = new Group();
+  const y = end - 0.95;
+  plate.position.set(0, y, RADIUS + chineDepth(y, end));
+  plate.rotation.x = -tilt;
+  plate.add(mesh(new BoxGeometry(0.5, 0.2, 0.024), m.stringer), mesh(new BoxGeometry(0.42, 0.13, 0.03), m.castDark));
+  g.add(plate);
+  section.at(phi, g, m.stringer, "outside");
+}
+
+/** Pipe and conduits up the tower side, clamped once per ring, with a flat cable cover beside them. */
+function pipeRun(s: Section, bottom: number, top: number): void {
+  const { m } = s;
+  const upright = (phi: number, radius: number, out: number, material: Material, segments: number) => {
+    const p = polar(phi, RADIUS + out);
+    s.at(phi, new CylinderGeometry(radius, radius, top - bottom, segments, 1, true).translate(p.x, (bottom + top) / 2, p.z), material, "outside");
+  };
+  upright(RACEWAY.pipe, 0.095, 0.15, m.machined, 24);
+  for (const at of [-0.19, -0.25, 0.18]) upright(RACEWAY.pipe + at / RADIUS, 0.022, 0.1, m.castDark, 10);
+  for (let y = firstWeld(bottom) + 0.3; y < top; y += RING_HEIGHT) {
+    s.at(RACEWAY.pipe, bar(RACEWAY.pipe, RADIUS - 0.005, y - 0.06, y + 0.06, 0.58, 0.12), m.castDark, "outside");
+    s.at(RACEWAY.pipe, bar(RACEWAY.pipe, RADIUS + 0.1, y - 0.045, y + 0.045, 0.27, 0.16), m.castDark, "outside");
+  }
+  s.raceway(RACEWAY.cover, bottom, top, 0.3, 0.07);
+}
+const firstWeld = (above: number) => Math.ceil((above - RING_WELD) / RING_HEIGHT) * RING_HEIGHT + RING_WELD;
 
 function aft(m: Materials): Section {
   const s = new Section("boosterAft", m);
   const [bottom, top] = SECTION_SPAN.boosterAft;
-  s.barrel();
-  s.stringers(96, bottom + 0.34, top - 0.16, "outside", (phi) => near(phi, CHINE_AZIMUTHS, 0.15) || near(phi, QUICK_DISCONNECTS, 0.12));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.075, bottom + 0.02, bottom + 0.2), m.stringer, "outside", 128);
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, top - 0.14, top - 0.05), m.stringer, "outside", 128);
-  for (const { phi } of CHINES) chine(s, phi, CHINE_FOOT, top, "bottom");
-  s.frames(bottom + 0.3, 3.1, 0.035, 0.61);
+  s.hull([[RADIUS, bottom], [RADIUS, AFT_BAND.top]], m.blackPaint);
+  s.barrel(AFT_BAND.top);
+  for (const hoop of bandHoops()) s.arc(hoop, m.blackPaint, "outside", 128);
+  for (const { phi, geometry, material } of bandFittings(m)) s.at(phi, geometry, material, "outside");
+  for (const { phi, top: end } of CHINES) chine(s, phi, CHINE_FOOT, top, end);
+  pipeRun(s, AFT_BAND.top - 0.2, top);
+  s.decal(MARK.phi, PANEL.filter(([y]) => y <= top).concat([[top, panelHalf(top)]]), m.blackPaint);
+  s.frames(bottom + 0.2, 3.1, 0.035, 0.61);
   s.frames(3.9, top - 0.2, 0.15, 0.915);
 
   // Quick disconnects for the launch mount. V3 loads oxygen and methane through separate plates.
   QUICK_DISCONNECTS.forEach((plate, i) => {
-    s.at(plate, bar(plate, RADIUS - 0.005, 2.5, 4.1, 0.95, 0.09), m.titanium, "outside");
-    s.at(plate, bar(plate, RADIUS + 0.08, 2.58, 4.02, 0.8, 0.02), m.castDark, "outside");
-    const core = revolve(ring(0, 0.14, 0, 0.03), { segments: 28 }).rotateX(Math.PI / 2).translate(0, 3.55, RADIUS + 0.098).rotateY(plate);
-    s.at(plate, core, i === 0 ? m.loxLine : m.ch4Line, "outside");
-    for (const [x, y, r] of [[0, 3.55, 0.21], [-0.22, 2.92, 0.09], [0.22, 2.92, 0.09]] as const) {
-      const port = revolve(ring(r * 0.66, r, 0, 0.1), { segments: 32 }).rotateX(Math.PI / 2).translate(x, y, RADIUS + 0.094).rotateY(plate);
-      s.at(plate, port, m.machined, "outside");
-    }
+    const y = 5.36;
+    const face = RADIUS + 0.085;
+    s.at(plate, bar(plate, RADIUS - 0.005, y - 0.34, y + 0.34, 0.5, 0.09), m.titanium, "outside");
+    const round = (x: number, dy: number, profile: readonly P2[], material: Material) =>
+      s.at(plate, revolve(profile, { segments: 32 }).rotateX(Math.PI / 2).translate(x, y + dy, face).rotateY(plate), material, "outside");
+    round(0, 0.07, ring(0.13, 0.19, 0, 0.09), m.machined);
+    round(0, 0.07, ring(0, 0.13, 0, 0.03), i === 0 ? m.loxLine : m.ch4Line);
+    for (const x of [-0.13, 0.13]) round(x, -0.23, ring(0.03, 0.06, 0, 0.07), m.machined);
   });
 
   // Thrust puck: a flat plate, ring beams and radial webs that carry 33 gimbal mounts.
@@ -146,13 +206,16 @@ function lox(m: Materials): Section {
   s.stringers(48, LOX_FLOOR + 0.25, top - 0.25, "inside");
   for (let y = 11.5; y < top - 2; y += 3.66) s.baffle(y, 0.8);
 
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, bottom + 0.05, bottom + 0.14), m.stringer, "outside", 128);
-  s.stringers(96, bottom + 0.16, 8.9, "outside", (phi) => near(phi, CHINE_AZIMUTHS, 0.15));
-  for (const { phi, top: end } of CHINES) chine(s, phi, bottom, end, "top");
-  s.raceway(RACEWAY, RACEWAY_FOOT, top);
-  // The raceway turns aside here and runs into the nearest tall chine.
-  const branch = degrees(166);
-  s.at(RACEWAY, revolve(ring(RADIUS - 0.005, RADIUS + 0.15, RACEWAY_FOOT - 0.34, RACEWAY_FOOT), { start: branch, sweep: RACEWAY + 0.038 - branch }), m.stringer, "outside");
+  for (const { phi, top: end } of CHINES) {
+    chine(s, phi, bottom, end, end);
+    chineVent(s, phi, end);
+  }
+  pipeRun(s, bottom, top);
+  s.decal(MARK.phi, [[bottom, panelHalf(bottom)], ...PANEL.filter(([y]) => y > bottom)], m.blackPaint);
+  s.at(MARK.phi, hullMark("B23", MARK.phi, MARK.y, MARK.height), m.blackPaint, "outside");
+  // Fill, drain and vent ports of the methane tank stand just under the joint with it.
+  for (const deg of [220, 238]) hullPort(s, degrees(deg), top - 0.85, 0.16, 8);
+  for (const deg of [256, 278]) hullPort(s, degrees(deg), top - 0.85, 0.16, 8, true);
 
   // CH4 downcomer: from the common dome straight through the oxygen to the engine manifold.
   const neck = [...DOWNCOMER_NECK].reverse();
@@ -204,9 +267,9 @@ function ch4(m: Materials): Section {
   s.frames(bottom + 0.4, top - 0.4);
   s.stringers(48, bottom + 0.25, top, "inside");
   for (let y = 49.5; y < top; y += 4) s.baffle(y, 0.8);
-  s.raceway(RACEWAY, bottom, top);
-  s.stringers(96, top - 3.2, top - 0.16, "outside", (phi) => near(phi, [RACEWAY], 0.062));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, top - 0.14, top - 0.05), m.stringer, "outside", 128);
+  pipeRun(s, bottom, top);
+  // The only outside ribs of V3: one short band over the weld of the common dome.
+  s.stringers(132, bottom + 0.1, bottom + 1.05, "outside", (phi) => near(phi, [RACEWAY.pipe, RACEWAY.cover], 0.075));
   for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom + 1.6, top, radius, m[material], false);
   return s;
 }
@@ -254,12 +317,7 @@ function forward(m: Materials): Section {
   s.frames(bottom + 0.2, FIN_Y - 1.75, 0.14, 0.915);
   s.frames(FIN_Y + 1.75, top - 0.3, 0.14, 0.915);
   s.stringers(48, bottom, top - 0.25, "inside", (phi) => near(phi, FIN_AZIMUTHS, 0.28));
-  const lane = [RACEWAY];
-  const busy = (phi: number) => near(phi, FIN_AZIMUTHS, 0.17);
-  s.stringers(96, bottom + 0.16, top - 0.86, "outside", (phi) => busy(phi) || near(phi, lane, 0.062));
-  s.stringers(96, FIN_Y + 1.06, top - 0.86, "outside", (phi) => !busy(phi));
-  s.arc(ring(RADIUS - 0.005, RADIUS + 0.045, bottom + 0.05, bottom + 0.14), m.stringer, "outside", 128);
-  s.raceway(RACEWAY, bottom, top - 0.86);
+  pipeRun(s, bottom, top - 1.1);
 
   for (const phi of FIN_AZIMUTHS) {
     const pad = degrees(20);
@@ -276,16 +334,21 @@ function forward(m: Materials): Section {
       port.add(shoulder);
     }
     s.at(phi, port, m.stringer, "outside");
+    hullPort(s, phi, FIN_Y + 2.05, 0.22, 48);
     const drive = finDrive(m);
     drive.rotation.y = phi - Math.PI / 2;
     drive.position.y = FIN_Y;
     s.at(phi, drive);
   }
 
-  // Forged pads under the truss feet.
+  // Each truss foot runs down into two straps welded to the hull.
   for (let i = 0; i < TRUSS_BAYS; i++) {
     const phi = (i / TRUSS_BAYS) * TAU;
-    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.8, top - 0.01, 0.34, 0.075), m.machined, "outside");
+    for (const side of [-1, 1]) {
+      const strap = phi + (side * 0.13) / RADIUS;
+      s.at(phi, bar(strap, RADIUS - 0.005, top - 0.95, top - 0.01, 0.075, 0.07), m.stringer, "outside");
+    }
+    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.36, top - 0.01, 0.2, 0.05), m.castDark, "outside");
   }
   for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom, top + 1.2, radius, m[material], false);
   const vent = domePoint(top, 1, 0, 1.2, 0.02);
@@ -344,6 +407,7 @@ export interface Booster {
   engines: Group;
   /** Parent for callouts of the engines that the outer ring and the skirt cover. */
   engineNotes: Group;
+  flame: Flame;
   update(f: SimFrame): void;
 }
 
@@ -363,7 +427,7 @@ export function createBooster(m: Materials): Booster {
       ...seats({ ...inner, y: gimbalY, gimbals: true, group: "inner" }),
       ...seats({ ...outer, y: gimbalY, gimbals: false, group: "outer" }),
     ],
-    new Plume({ exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: 33 }),
+    new Plume({ exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: 33, spread: RADIUS }),
     RAPTOR.y.exit,
   );
   const engineNotes = new Group();
@@ -386,6 +450,7 @@ export function createBooster(m: Materials): Booster {
     sections,
     engines: bank.group,
     engineNotes,
+    flame: bank.flame,
     update(f) {
       bank.update(f, f.boosterPlume, ENGINE_DROP * f.explode, 1);
       engineNotes.visible = section("boosterAft").interior.visible;

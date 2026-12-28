@@ -143,7 +143,6 @@ export const es: Messages = {
     "Payload Bay Deck": "Piso de la bodega",
     "Avionics Cabinets": "Armarios de aviónica",
     "Slot Door": "Compuerta de la ranura",
-    "Lift Point": "Punto de izado",
     "Slosh Baffles": "Tabiques antioleaje",
     "Ring Frames & Stringers": "Cuadernas y larguerillos",
     "Methane Tank Dome": "Domo del tanque de metano",
@@ -281,7 +280,7 @@ export const es: Messages = {
       title: "Morro y tanques auxiliares",
       summary: "Ojiva de acero que lleva el propelente de aterrizaje en la punta de la nave.",
       body: [
-        "El morro se construye con gajos de acero inoxidable estampado, soldados en forma de ojiva. Las losetas del escudo térmico cubren la mitad de barlovento. La mitad de sotavento queda desnuda.",
+        "El morro se construye con gajos de acero inoxidable estampado, soldados en forma de ojiva. Las losetas del escudo térmico cubren el lado de barlovento, rebasan con holgura ambos bordes y cierran la punta por completo. El resto del lado de sotavento queda desnudo.",
         "El tanque auxiliar de oxígeno llena la punta en forma de cono y comparte su pared con el casco. El de metano es una esfera situada justo debajo. Guardan el propelente del encendido de aterrizaje lejos de los tanques principales, que van casi vacíos. Su masa en la punta también adelanta el centro de gravedad para el descenso de panza.",
       ],
       specs: [

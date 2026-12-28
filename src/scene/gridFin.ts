@@ -1,15 +1,18 @@
-import { BufferGeometry, ExtrudeGeometry, Group, Path, Shape, Vector2, type Material } from "three";
+import { ExtrudeGeometry, Group, Path, Shape, Vector2, Vector3, type BufferGeometry, type Material } from "three";
 import { bake, boltCircle, merge, mesh, revolve, ring, type BakedPart, type P2 } from "./kit";
 import type { Materials } from "./materials";
 import { prism } from "./mechanisms/solids";
+import { loft } from "./vehicle/shapes";
 
 /** Fin frame: the shaft lies on +x from the origin, the lattice is open along y, z is the span. */
-export const GRID_FIN = { rootX: 0.85, width: 4.15, height: 4.8, depth: 0.66, shaftRadius: 0.32, hubX: 0.68 } as const;
+export const GRID_FIN = { rootX: 0.85, width: 4.15, height: 4.8, depth: 0.6, shaftRadius: 0.32, hubX: 0.68 } as const;
 /** How far inside the hull the fin frame starts, so that the lattice root clears the skin by 20 cm. */
 export const FIN_INSET = GRID_FIN.rootX - 0.2;
 
 const RIM = 0.085;
-const CELL = 0.46;
+const CELL = 0.367;
+/** How far the lower edge of a web rises between two crossings. The frame stops at the same height. */
+const TOOTH = 0.13;
 const WEB = 0.036;
 const KNEE = 0.24;
 const ROOT = 0.62;
@@ -41,41 +44,39 @@ const halfWidthAt = (x: number, inset: number) => {
   return x > corner ? w - (x - corner) : w;
 };
 
-/** Diagonal waffle webs, ground to a blunt knife edge on both faces and clipped to the outline. */
+/** Diagonal waffle webs clipped to the outline. Their lower edges are cut into teeth, one at every crossing. */
 function webs(): BufferGeometry[] {
   const { height, width, depth } = GRID_FIN;
   const parts: BufferGeometry[] = [];
   const inside = (x: number, z: number) => x > 0.04 && x < height - 0.04 && Math.abs(z) < halfWidthAt(x, 0.04);
   const pitch = CELL * Math.SQRT2;
   const reach = Math.ceil((height + width) / pitch);
+  const t = WEB / 2;
   for (const dir of [1, -1] as const) {
     // Crossing webs stop a centimetre apart in height, so their edges never share a plane.
-    const h = (depth * (dir === 1 ? 0.95 : 0.91)) / 2;
-    const t = WEB / 2;
-    const section = new Shape(
-      [[-t, -h + 0.03], [-t * 0.55, -h], [t * 0.55, -h], [t, -h + 0.03], [t, h - 0.03], [t * 0.55, h], [-t * 0.55, h], [-t, h - 0.03]].map(
-        ([x, y]) => new Vector2(x, y),
-      ),
-    );
+    const h = (depth * (dir === 1 ? 0.97 : 0.94)) / 2;
+    const side = new Vector3(dir, 0, -1).multiplyScalar(Math.SQRT1_2);
     for (let k = -reach; k <= reach; k++) {
       const c = k * pitch - (dir * height) / 2;
-      let from: number | null = null;
-      const step = 0.01;
-      for (let x = 0; x <= height + step; x += step) {
-        if (inside(x, dir * x + c)) {
-          from ??= x;
-        } else if (from !== null) {
-          const length = (x - step - from) * Math.SQRT2;
-          if (length > 0.12) {
-            const g = new ExtrudeGeometry(section, { depth: length, bevelEnabled: false });
-            g.rotateY((dir * Math.PI) / 4 + (dir === 1 ? 0 : Math.PI));
-            if (dir === -1) g.translate(from, 0, -from + c);
-            else g.translate(from, 0, from + c);
-            parts.push(g);
-          }
-          from = null;
-        }
-      }
+      const at = (x: number) => dir * x + c;
+      // Along a web, the crossings with the other family are half a pitch of x apart.
+      const crossing = pitch / 2;
+      const phase = (x: number) => (dir === 1 ? x + at(x) - height / 2 : x - at(x) - height / 2) / pitch;
+      const samples = Array.from({ length: 481 }, (_, i) => (i / 480) * height).filter((x) => inside(x, at(x)));
+      const [from, to] = [samples[0], samples.at(-1)];
+      if (from === undefined || to === undefined || to - from < 0.09) continue;
+      const first = Math.ceil(phase(from) * 4 + 1e-6);
+      const last = Math.floor(phase(to) * 4 - 1e-6);
+      const quarters = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => from + ((first + i) / 4 - phase(from)) * crossing);
+      parts.push(
+        loft(
+          [from, ...quarters, to].map((x) => {
+            const low = -h + TOOTH * Math.abs(Math.sin(Math.PI * phase(x)));
+            const polygon: P2[] = [[-t, low + 0.03], [-t * 0.55, low], [t * 0.55, low], [t, low + 0.03], [t, h - 0.03], [t * 0.55, h], [-t * 0.55, h], [-t, h - 0.03]];
+            return { polygon, map: (a: number, y: number) => new Vector3(x + side.x * a, y, at(x) + side.z * a) };
+          }),
+        ),
+      );
     }
   }
   return parts;
@@ -87,7 +88,8 @@ export function gridFinLattice(m: Materials, material: Material): Group {
   const { rootX, depth, hubX } = GRID_FIN;
   const shape = new Shape(outline(0).map(([x, z]) => new Vector2(x, z)));
   shape.holes.push(new Path(outline(RIM).map(([x, z]) => new Vector2(x, z))));
-  const frame = new ExtrudeGeometry(shape, { depth: depth - 0.05, bevelSize: 0.022, bevelThickness: 0.025, bevelOffset: -0.022, bevelSegments: 1 });
+  const frame = new ExtrudeGeometry(shape, { depth: depth - TOOTH - 0.05, bevelSize: 0.022, bevelThickness: 0.025, bevelOffset: -0.022, bevelSegments: 1 });
+  // Extruded along z and turned over, so its far end becomes the lower edge.
   frame.translate(0, 0, -depth / 2 + 0.025);
   frame.rotateX(Math.PI / 2);
   g.add(mesh(frame, material, [rootX, 0, 0]), mesh(merge(webs()), material, [rootX, 0, 0]));
@@ -111,7 +113,7 @@ export function gridFinLattice(m: Materials, material: Material): Group {
   return g;
 }
 
-export function gridFinParts(m: Materials, material: Material = m.titanium): BakedPart[] {
+export function gridFinParts(m: Materials, material: Material = m.blackPaint): BakedPart[] {
   const g = gridFinLattice(m, material);
   const shaft = revolve(ring(0.142, GRID_FIN.shaftRadius, -0.1, GRID_FIN.hubX - 0.01), { segments: 40 });
   shaft.rotateZ(-Math.PI / 2);
