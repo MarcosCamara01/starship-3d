@@ -127,8 +127,6 @@ export interface Assembly {
   view: { azimuth: number; elevation: number };
   /** Replaces `view` while sectioned, when the cut reads better from elsewhere. */
   cutawayView?: { azimuth: number; elevation: number };
-  /** Moves with frame.time even when nothing else changes. */
-  animated?: true;
 }
 
 /** Where a catalogue part lives on the full vehicle. Position is local to `object`. */

@@ -25,6 +25,8 @@ async function engine() {
   const page = await open({ viewport: { width: 1440, height: 900 } });
   check("shaft rests at 0", (await tele(page)).shaftDegrees === 0);
   await page.getByRole("button", { name: "Mechanics" }).click();
+  // The old view stays up while the engine is built.
+  await page.waitForFunction(() => window.__archive.viewer.view.stage.kind === "assembly");
   // Sample the clock inside the page, so CDP latency does not count.
   const ramp = await page.evaluate(async () => {
     const { viewer } = window.__archive;

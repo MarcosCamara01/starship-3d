@@ -61,6 +61,8 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
          }`,
       );
   };
+  // Hull, flaps and fairings differ in uniforms only.
+  material.customProgramCacheKey = () => "heated-tiles";
   return material;
 }
 

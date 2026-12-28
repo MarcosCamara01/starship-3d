@@ -1,32 +1,6 @@
 import { Group, type Material, type Mesh, type Object3D, type Vector3 } from "three";
-import { bake, baked, mesh, polar, revolve, TAU, type P2 } from "../kit";
+import { bake, baked, Fader, mesh, polar, revolve, TAU, type P2 } from "../kit";
 import { sectioned } from "./solids";
-
-/** Private copies of shared materials, so one group can fade while the rest of the archive stays solid. */
-export class Fader {
-  private readonly copies = new Map<Material, Material>();
-
-  of(source: Material): Material {
-    const known = this.copies.get(source);
-    if (known) return known;
-    const copy = source.clone();
-    // Material.clone drops shader hooks, and the thermal overlays live in one.
-    copy.onBeforeCompile = source.onBeforeCompile;
-    this.copies.set(source, copy);
-    return copy;
-  }
-
-  set(opacity: number): void {
-    const transparent = opacity < 0.99;
-    for (const m of this.copies.values()) {
-      if (m.transparent !== transparent) {
-        m.transparent = transparent;
-        m.needsUpdate = true;
-      }
-      m.opacity = opacity;
-    }
-  }
-}
 
 /** A piece the cutaway takes away: it slides along `travel` while it fades. */
 export class Removable {
@@ -42,7 +16,7 @@ export class Removable {
   open(cut: number): void {
     this.group.position.copy(this.travel).multiplyScalar(cut);
     this.group.visible = cut < 0.985;
-    this.fader.set(1 - cut);
+    this.fader.fade(cut);
     for (const m of this.meshes) m.castShadow = cut < 0.5;
   }
 }

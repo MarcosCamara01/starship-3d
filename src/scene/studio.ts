@@ -14,6 +14,7 @@ import {
   ShadowMaterial,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
   type Box3,
   type Texture,
   type WebGLRenderer,
@@ -137,11 +138,19 @@ export class StudioFloor {
     const cam = this.key.shadow.camera;
     cam.left = cam.bottom = -reach * 1.08;
     cam.right = cam.top = reach * 1.08;
-    cam.near = reach * 0.4;
-    cam.far = reach * 4.2;
+    // Depths along the light: from the nearest corner of the box, with room for whatever swings out of it,
+    // to where the shadow of its top lands on the floor.
+    const ray = new Vector3().subVectors(this.key.target.position, this.key.position);
+    const away = ray.length();
+    ray.divideScalar(away);
+    const flat = (Math.abs(ray.x) * w + Math.abs(ray.z) * d) / 2;
+    const fall = Math.abs(ray.y);
+    cam.near = away - flat - (fall * h) / 2 - reach * 0.25;
+    cam.far = away + flat - (fall * h) / 2 + h / fall + reach * 0.25;
     cam.updateProjectionMatrix();
     this.key.shadow.normalBias = reach * 0.0022;
-    this.key.shadow.bias = -0.0002;
+    // Bias counts in depth of the light camera, so this is always the same share of the model.
+    this.key.shadow.bias = (-0.00076 * reach) / (cam.far - cam.near);
   }
 
   /** The floor clears away under a firing engine, so the plume never appears to hit paper. */

@@ -1,11 +1,11 @@
 import { Group, Matrix4, Quaternion, Vector3 } from "three";
 import { RADIUS, STAGING, stagingTravel } from "../../dimensions";
 import type { Assembly } from "../../types";
-import { bake, domeContour, Instances, mesh, polar, revolve, ring, rod, stage, TAU, wall, type P2 } from "../kit";
+import { bake, domeContour, Fader, Instances, mesh, polar, revolve, ring, rod, stage, TAU, wall, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
 import { finishes, type Finishes } from "../mechanisms/finishes";
-import { Fader, Section, type SectionBuilder, type Wedge } from "../mechanisms/section";
+import { Section, type SectionBuilder, type Wedge } from "../mechanisms/section";
 import { bolts, prism, type XZ } from "../mechanisms/solids";
 
 /** y = 0 is the weld to the methane tank of the booster and y = 2.3 the staging plane. */
@@ -241,7 +241,7 @@ class Latches {
     }
     this.away.position.set(Math.sin(WEDGE.center), 0, Math.cos(WEDGE.center)).multiplyScalar(SLIDE * cut);
     this.away.visible = cut < 0.985;
-    this.fader.set(1 - cut);
+    this.fader.fade(cut);
   }
 }
 

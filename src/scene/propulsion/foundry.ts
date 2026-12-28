@@ -11,7 +11,7 @@ import {
   type Object3D,
   type Texture,
 } from "three";
-import { mesh, type BakedPart } from "../kit";
+import { cloneMaterial, mesh, type BakedPart } from "../kit";
 
 interface Batch {
   position: number[];
@@ -68,15 +68,13 @@ export class Foundry {
           "totalEmissiveRadiance += vec3(1.0, 0.13, 0.02) * vSurface.w * uHeat;",
         );
     };
+    made.customProgramCacheKey = () => "foundry";
     return made;
   }
 
-  /** A second material that can fade without touching the first. */
-  fading(source: Material): Material {
-    if (source === this.material) return this.create();
-    const copy = source.clone();
-    copy.onBeforeCompile = source.onBeforeCompile;
-    return copy;
+  /** A second material that can change without touching the first. */
+  copy(source: Material): Material {
+    return source === this.material ? this.create() : cloneMaterial(source);
   }
 
   /** Flatten a static tree. */

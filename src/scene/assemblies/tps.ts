@@ -53,7 +53,7 @@ const studsAt = (x: number, z: number): XZ[] =>
 /** Section plane through the front course, on the line of two studs. */
 const SLICE = STUD_CIRCLE * Math.cos(TAU / 3);
 
-/** Temperature in degC against height, drawn as colour in every layer of the stack. */
+/** Temperature in degC against height, drawn as colour in every layer of the stack. `offset` cools the top. */
 function heated(source: MeshStandardMaterial, amount: { value: number }, offset = 0): MeshStandardMaterial {
   const copy = source.clone();
   copy.onBeforeCompile = (shader) => {
@@ -93,6 +93,7 @@ function heated(source: MeshStandardMaterial, amount: { value: number }, offset 
          }`,
       );
   };
+  copy.customProgramCacheKey = () => `heated-stack${offset}`;
   return copy;
 }
 
@@ -177,8 +178,8 @@ function buildClip(m: Materials): Group {
 export function createTps(m: Materials): Assembly {
   const root = new Group();
   const { thermal } = m;
-  const glass = (["#141416", "#1c1c1e", "#262628"] as const).map((colour, i) => {
-    const tinted = heated(m.blackGlaze, thermal, (i - 1) * 60);
+  const glass = (["#141416", "#1c1c1e", "#262628"] as const).map((colour) => {
+    const tinted = heated(m.blackGlaze, thermal, -60);
     tinted.color = new Color(colour);
     return tinted;
   });

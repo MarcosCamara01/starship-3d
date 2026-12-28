@@ -2,14 +2,14 @@ import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vect
 import { DEPLOY_SECONDS } from "../../simulation";
 import { RADIUS } from "../../dimensions";
 import type { Assembly } from "../../types";
-import { bake, baked, clamp01, Instances, mesh, polar, revolve, ring, rod, skipBounds, stage, TAU } from "../kit";
+import { bake, baked, clamp01, Fader, Instances, mesh, polar, revolve, ring, rod, skipBounds, stage, TAU } from "../kit";
 import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
 import { finishes, type Finishes } from "../mechanisms/finishes";
 import { splines } from "../mechanisms/gears";
 import { motorCasing, motorCover, type MotorSpec } from "../mechanisms/motor";
 import { satelliteParts } from "../mechanisms/satellite";
-import { Fader, Section, SectionBuilder, type Wedge } from "../mechanisms/section";
+import { Section, SectionBuilder, type Wedge } from "../mechanisms/section";
 import { block, bolts, circle, prism, type XZ } from "../mechanisms/solids";
 
 /**
@@ -340,7 +340,7 @@ class Guest {
 
   show(opacity: number): void {
     this.group.visible = opacity > 0.01;
-    this.fader.set(opacity);
+    this.fader.fade(1 - opacity);
     for (const m of this.meshes) m.castShadow = opacity > 0.5;
   }
 }

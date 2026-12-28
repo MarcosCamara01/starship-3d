@@ -4,9 +4,7 @@
 
 .callouts, .hotspots { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease-out-expo), visibility 180ms; }
 .callouts.is-on, .hotspots.is-on { opacity: 1; visibility: visible; }
-.callouts svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.callouts polyline { fill: none; stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 1; transition: opacity 140ms ease; }
-.callouts rect { fill: var(--signal); transition: opacity 140ms ease; }
+.viewport .callouts canvas { position: absolute; inset: 0; cursor: inherit; }
 /* labels.ts stacks the plates on a 22px pitch (19px on a phone); keep both heights. */
 .callout { position: absolute; left: 0; top: 0; height: 22px; padding: 0 7px; background: var(--surface); border: 1px solid var(--soft); color: var(--ink); font-size: 11.5px; line-height: 20px; font-weight: 600; white-space: nowrap; transition: opacity 140ms ease; }
 

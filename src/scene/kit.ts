@@ -2,14 +2,18 @@ import {
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
+  CustomBlending,
   CylinderGeometry,
   DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   Quaternion,
   ShapeUtils,
+  SrcAlphaFactor,
   TubeGeometry,
   Vector2,
   Vector3,
@@ -183,13 +187,51 @@ export function bellContour(throat: number, exit: number, throatY: number, exitY
   });
 }
 
+/** Material.clone drops shader hooks, and the thermal overlays live in them. */
+export function cloneMaterial<T extends Material>(source: T): T {
+  const copy = source.clone();
+  copy.onBeforeCompile = source.onBeforeCompile;
+  copy.customProgramCacheKey = source.customProgramCacheKey;
+  return copy;
+}
+
+/** Private copies of shared materials, so one group can fade while the rest of the archive stays solid. */
+export class Fader {
+  private readonly copies = new Map<Material, Material>();
+
+  constructor(private readonly clone: (source: Material) => Material = cloneMaterial) {}
+
+  of(source: Material): Material {
+    const known = this.copies.get(source);
+    if (known) return known;
+    const copy = this.clone(source);
+    // The factors of NormalBlending, spelled out. Three compiles alpha out of an opaque material that blends
+    // normally, so `transparent` would need a second program in the middle of every fade.
+    copy.blending = CustomBlending;
+    copy.blendSrc = SrcAlphaFactor;
+    copy.blendDst = OneMinusSrcAlphaFactor;
+    copy.blendSrcAlpha = OneFactor;
+    copy.blendDstAlpha = OneMinusSrcAlphaFactor;
+    this.copies.set(source, copy);
+    return copy;
+  }
+
+  /** `cut` 0 is solid and 1 is gone. */
+  fade(cut: number): void {
+    for (const m of this.copies.values()) {
+      m.transparent = cut > 0.01;
+      m.opacity = 1 - cut;
+    }
+  }
+}
+
 export interface SplitOptions {
   profile: readonly P2[];
   material: Material;
   /** Section face. */
   cap: Material;
-  /** Opening azimuth and width in radians. Default: 100 degrees facing +z. */
-  wedge?: { center: number; width: number };
+  /** Opening azimuth and width in radians. */
+  wedge: { center: number; width: number };
   segments?: number;
 }
 
@@ -197,47 +239,14 @@ export interface SplitOptions {
  * A solid of revolution cut into a fixed body and a removable wedge. Closed, the two halves meet
  * exactly and read as one part.
  */
-export class SplitSolid {
-  readonly group = new Group();
-  readonly body: Mesh;
-  readonly wedge: Mesh;
-  private readonly direction: Vector3;
-  private readonly fading: Material[];
-
-  constructor({ profile, material, cap, wedge = { center: 0, width: (100 * Math.PI) / 180 }, segments }: SplitOptions) {
-    const from = wedge.center - wedge.width / 2;
-    this.body = new Mesh(revolve(profile, { start: from + wedge.width, sweep: TAU - wedge.width, segments }), [
-      material,
-      cap,
-    ]);
-    this.fading = [material.clone(), cap.clone()];
-    this.fading.forEach((m, i) => {
-      // Material.clone drops shader hooks, and the thermal overlay lives in one.
-      m.onBeforeCompile = (i === 0 ? material : cap).onBeforeCompile;
-    });
-    this.wedge = new Mesh(revolve(profile, { start: from, sweep: wedge.width, segments }), this.fading);
-    for (const m of [this.body, this.wedge]) m.castShadow = m.receiveShadow = true;
-    this.direction = polar(wedge.center, 1);
-    this.group.add(this.body, this.wedge);
-  }
-
-  /**
-   * cut 0..1 slides the wedge out by `slide` while fading it away.
-   * explode 0..1 holds it, opaque, at `reach`.
-   */
-  open(cut: number, explode: number, reach: number, slide = reach * 0.6): void {
-    this.wedge.position.copy(this.direction).multiplyScalar(explode * reach + cut * slide);
-    this.wedge.visible = cut < 0.985;
-    for (const m of this.fading) {
-      const transparent = cut > 0.01;
-      if (m.transparent !== transparent) {
-        m.transparent = transparent;
-        m.needsUpdate = true;
-      }
-      m.opacity = 1 - cut;
-    }
-    this.wedge.castShadow = cut < 0.5;
-  }
+export function splitSolid({ profile, material, cap, wedge, segments }: SplitOptions): { body: Mesh; wedge: Mesh } {
+  const from = wedge.center - wedge.width / 2;
+  const part = (start: number, sweep: number) => {
+    const m = new Mesh(revolve(profile, { start, sweep, segments }), [material, cap]);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  return { body: part(from + wedge.width, TAU - wedge.width), wedge: part(from, wedge.width) };
 }
 
 /* ---------- Small parts ---------- */
