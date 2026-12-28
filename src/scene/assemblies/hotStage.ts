@@ -88,7 +88,7 @@ function buildDome(b: SectionBuilder, m: Finishes): void {
 
 /** Loose steel plates on stand-offs: each may grow with heat without loading the dome. */
 function buildShield(b: SectionBuilder, m: Finishes): void {
-  const tones = (["#8f8b84", "#85837f", "#857d70", "#949089"] as const).map((colour) => {
+  const tones = (["#b8b6b0", "#aeaca8", "#aea79b", "#bcb8b1"] as const).map((colour) => {
     const tint = m.sheet.clone();
     tint.color.set(colour);
     tint.roughness = 0.44;

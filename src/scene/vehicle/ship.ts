@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, SphereGeometry, TorusGeometry, Vector3 } from "three";
-import { DOWNCOMER_RADIUS, HEADER, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, RVAC, SECTION_SPAN, SHIP_ENGINES, shipOuterRadius, WALL } from "../../dimensions";
+import { DOWNCOMER_RADIUS, HEADER, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, RVAC, SECTION_SPAN, SHIP_ENGINES, shipOuterRadius, VEHICLE_WEDGE, WALL } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
 import { baked, domeContour, mesh, pipe, polar, revolve, ring, rod, scaleUv, stage, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
@@ -8,19 +8,32 @@ import { raptorExterior } from "../raptorExterior";
 import { EngineBank, seats } from "./engines";
 import { addHingeFairing, AFT_FLAP, Flap, FORWARD_FLAP } from "./flaps";
 import { DECK, FIRST, payloadRack } from "./payload";
-import { degrees, domePoint, INNER_RADIUS, Section } from "./section";
-import { bar, loft, offsetContour, perforatedArc, type LoftSection } from "./shapes";
-import { tiledShell } from "./tps";
+import { degrees, domePoint, INNER_RADIUS, Section, type CoverStation } from "./section";
+import { bar, loft, offsetContour, onHull, perforatedArc, type LoftSection } from "./shapes";
+import { LEEWARD, tiledShell } from "./tps";
 
 const LOX_FLOOR = FLOOR.ship;
 const PUCK_Y = 76.81;
 /** Where the thrust cone meets the skirt. */
 const CONE_RIM = 78.5;
 const TRANSFER = DOWNCOMER_RADIUS.ship;
-const RACEWAY = degrees(214);
+/** Two covered raceways either side of the quick disconnect, 20 degrees off the leeward line. */
+export const RACEWAYS = [160, 200] as const;
+/** They swell over the valves at the foot, over the common dome and over the methane dome. */
+const RACEWAY_LINE: readonly CoverStation[] = [
+  [75.5, 0.5, 0.1], [75.95, 0.96, 0.34], [77.7, 0.96, 0.34], [78.2, 0.6, 0.24],
+  [91.2, 0.6, 0.24], [91.8, 0.96, 0.36], [93.9, 0.96, 0.36], [94.5, 0.6, 0.24],
+  [99.6, 0.6, 0.24], [100.1, 0.92, 0.34], [104.3, 0.92, 0.34], [105.15, 0.18, 0.06],
+];
+/** Lower edge of the tiles that wrap the whole nose tip. */
+const NOSECAP_Y = 121.1;
+/** Attitude thrusters beside the X of the payload bay. */
+export const THRUSTERS = { azimuths: [146, 214], y: 111.62 } as const;
+/** Ship quick disconnect, between the feet of the raceways. */
+export const QUICK_DISCONNECT_Y = 76.65;
 /** Leeward sockets that hold two ships together for refuelling: a pair under the payload door, a pair aft. */
 export const DOCKING = { bay: { azimuths: [140, 220], y: 106.25 }, aft: { azimuths: [156, 204], y: 74.8 } } as const;
-export const TRANSFER_PORT_Y = 76.7;
+export const TRANSFER_PORT_Y = 74.8;
 /** Header lines keep their azimuth and radius from section to section, so they line up when assembled. */
 const HEADER_LINE = { r: 3.25, lox: degrees(-44), ch4: degrees(-26) } as const;
 export const CATCH_PIN_Y = SECTION_SPAN.shipBay[1] - 1.55;
@@ -92,32 +105,49 @@ function quickDisconnect(s: Section, y: number): void {
     g.add(mesh(revolve([[r * 0.72, 0], [r * 1.12, 0], [r * 1.12, 0.03], [r, 0.05], [r, 0.12], [r * 0.9, 0.14], [r * 0.72, 0.14]], { segments: 40 }).rotateX(Math.PI / 2), m.machined, [x, dy, face]));
     g.add(mesh(revolve(ring(0, r * 0.72, 0, 0.05), { segments: 32 }).rotateX(Math.PI / 2), core, [x, dy, face]));
   };
-  socket(-0.34, 0.14, 0.26, m.loxLine);
-  socket(0.34, 0.14, 0.26, m.ch4Line);
+  // Warm seal rings mark the two main sockets.
+  for (const [x, core] of [[-0.34, m.loxLine], [0.34, m.ch4Line]] as const) {
+    socket(x, 0.14, 0.26, core);
+    g.add(mesh(revolve(ring(0.292, 0.33, 0, 0.034), { segments: 40 }).rotateX(Math.PI / 2), m.copper, [x, 0.14, face]));
+  }
   for (const x of [-0.56, -0.3, -0.04]) socket(x, -0.34, 0.075, m.castDark);
   g.add(mesh(new BoxGeometry(0.44, 0.2, 0.1), m.machined, [0.4, -0.34, face + 0.04]));
   g.add(mesh(new BoxGeometry(0.36, 0.13, 0.02), m.castDark, [0.4, -0.34, face + 0.095]));
   s.at(Math.PI, g, m.stringer, "outside");
 }
 
-function servicePorts(s: Section, y: number): void {
+/** Attitude thrusters: two bores behind a dark plate that lies flush with the hull. */
+function thrusters(s: Section): void {
   const { m } = s;
-  for (const azimuth of [137, 223]) {
+  const [w, h] = [0.32, 0.43];
+  for (const azimuth of THRUSTERS.azimuths) {
     const phi = degrees(azimuth);
-    const pod = new Group();
-    pod.rotation.y = phi;
-    pod.add(mesh(new BoxGeometry(0.82, 0.42, 0.13), m.titanium, [0, y, RADIUS + 0.04]));
-    for (const side of [-1, 1]) {
-      const bell = new Group();
-      bell.position.set(side * 0.18, y, RADIUS + 0.09);
-      bell.rotation.set(-0.4, side * 0.52, 0);
-      const port = revolve([[0.08, 0], [0.128, 0.19], [0.116, 0.19], [0.053, 0.03], [0, 0.03], [0, 0]], { segments: 24 });
-      bell.add(mesh(port.rotateX(Math.PI / 2), m.castDark));
-      bell.add(mesh(revolve(ring(0.116, 0.132, 0.17, 0.195), { segments: 24 }).rotateX(Math.PI / 2), m.machined));
-      pod.add(bell);
+    const plate = (half: number, tall: number, proud: number) =>
+      loft([-tall, 0.09 - tall, tall - 0.09, tall].map((dy, i) => {
+        const x = i === 0 || i === 3 ? half - 0.09 : half;
+        return { polygon: [[-x, -0.01], [-x, proud], [0, proud], [x, proud], [x, -0.01]] satisfies P2[], map: onHull(phi, RADIUS, THRUSTERS.y + dy) };
+      }));
+    s.at(phi, plate(w + 0.035, h + 0.035, 0.012), m.stringer, "outside");
+    s.at(phi, plate(w, h, 0.024), m.charcoal, "outside");
+    for (const dy of [-0.19, 0.19]) {
+      const at = (profile: readonly P2[], material = m.castDark) =>
+        s.at(phi, mesh(revolve(profile, { segments: 28 }).rotateX(Math.PI / 2).translate(0, THRUSTERS.y + dy, RADIUS + 0.02).rotateY(phi), material), material, "outside");
+      at(ring(0.115, 0.14, 0, 0.022), m.gridFin);
+      at(ring(0, 0.115, 0, 0.008));
     }
-    s.at(phi, pod, m.stringer, "outside");
   }
+}
+
+function raceways(s: Section): void {
+  for (const azimuth of RACEWAYS) s.cover(degrees(azimuth), RACEWAY_LINE);
+}
+
+/** Band of upright stringers round the bare side. It stops at the tiles, the raceways and the flap fairings. */
+function stringerBand(s: Section, bottom: number, top: number, skip: (azimuth: number) => boolean = () => false): void {
+  s.stringers(112, bottom, top, "outside", (phi) => {
+    const azimuth = (phi * 180) / Math.PI;
+    return Math.abs(azimuth - 180) > 78 || RACEWAYS.some((r) => Math.abs(azimuth - r) < 7) || skip(azimuth);
+  });
 }
 
 function aft(m: Materials): Section {
@@ -129,11 +159,13 @@ function aft(m: Materials): Section {
   s.frames(bottom + 0.3, 75.95, 0.03, 0.61);
   s.frames(76.15, top - 0.1, 0.12, 0.915);
   s.stringers(48, 75.55, top - 0.3, "inside");
-  s.raceway(RACEWAY, bottom + 0.3, top);
+  raceways(s);
 
   const surface = (profile: readonly P2[], material = m.stringer, segments = 96) => out.add(mesh(revolve(profile, { segments }), material));
-  servicePorts(s, top - 0.55);
-  quickDisconnect(s, bottom + 2.4);
+  const beside = (azimuth: number) => Math.abs(azimuth - 180) < 12;
+  stringerBand(s, 75.95, 77.2, beside);
+  stringerBand(s, 77.32, 78.45, beside);
+  quickDisconnect(s, QUICK_DISCONNECT_Y);
   for (const azimuth of DOCKING.aft.azimuths) dockingDrogue(s, azimuth, DOCKING.aft.y);
   transferPort(s, TRANSFER_PORT_Y);
 
@@ -222,7 +254,7 @@ function aft(m: Materials): Section {
 
 function lox(m: Materials): Section {
   const s = new Section("shipLox", m);
-  const [bottom, top] = SECTION_SPAN.shipLox;
+  const [, top] = SECTION_SPAN.shipLox;
   const { inside } = s;
   s.barrel();
   s.dome(LOX_FLOOR, -1);
@@ -230,7 +262,7 @@ function lox(m: Materials): Section {
   s.frames(LOX_FLOOR + 0.4, top - 0.4);
   s.stringers(48, LOX_FLOOR + 0.25, top - 0.25, "inside");
   for (const y of [81.8, 83.8, 85.8, 87.8, 89.8]) s.baffle(y);
-  s.raceway(RACEWAY, bottom, top);
+  raceways(s);
 
   const tube = (profile: readonly P2[], material = m.ch4Line) => inside.add(mesh(revolve(profile, { segments: 48 }), material));
   tube(ring(TRANSFER - 0.03, TRANSFER, 77.15, top + 1.92));
@@ -261,7 +293,10 @@ function ch4(m: Materials): Section {
   s.frames(bottom + 0.4, top - 0.4);
   s.stringers(48, bottom + 0.25, top - 0.25, "inside");
   for (const y of [95.8, 97.7, 99.6, 101.5, 103.4]) s.baffle(y);
-  s.raceway(RACEWAY, bottom, top);
+  raceways(s);
+  // Outside, only the two domes show, as bands that carry the load past them.
+  stringerBand(s, bottom + 0.1, bottom + 0.85);
+  stringerBand(s, top - 1.35, top - 0.2);
   s.line(HEADER_LINE.lox, HEADER_LINE.r, bottom + 1.55, top + 1.2, 0.085, m.loxLine);
   s.line(HEADER_LINE.ch4, HEADER_LINE.r, bottom + 1.7, top + 1.2, 0.085, m.ch4Line);
   s.line(degrees(6), 3.42, bottom + 1.6, top + 1.1, 0.035, m.machined);
@@ -275,7 +310,6 @@ function bay(m: Materials): Section {
   s.barrel();
   s.frames(bottom + 0.4, top - 0.2, 0.13, 0.915);
   s.stringers(72, bottom + 0.25, top - 0.15, "inside");
-  s.raceway(RACEWAY, bottom, bottom + 0.62);
   s.inside.add(payloadRack(m));
 
   // Deck over the methane dome. It carries the rack.
@@ -312,7 +346,7 @@ function bay(m: Materials): Section {
     const phi = degrees(deg);
     s.at(phi, bar(phi, RADIUS + 0.012, y0 + 0.06, y1 - 0.06, 0.05, 0.03), m.stringer, "outside");
   }
-  servicePorts(s, top - 2.55);
+  thrusters(s);
   for (const azimuth of DOCKING.bay.azimuths) dockingDrogue(s, azimuth, DOCKING.bay.y);
   // Catch pins below the forward hinges: forged base, load gussets, thermal collar and the pin itself.
   for (const side of [-1, 1]) {
@@ -320,17 +354,16 @@ function bay(m: Materials): Section {
     const pin = new Group();
     pin.rotation.y = phi;
     pin.position.set(0, CATCH_PIN_Y, 0);
-    pin.add(mesh(new BoxGeometry(0.94, 0.96, 0.16), m.titanium, [0, 0, RADIUS + 0.03]));
-    pin.add(mesh(new BoxGeometry(0.7, 0.72, 0.08), m.titanium, [0, 0, RADIUS + 0.14]));
-    const boss = revolve([[0, 0], [0.33, 0], [0.26, 0.17], [0.19, 0.22], [0.19, 0.58], [0.27, 0.62], [0.27, 0.71], [0, 0.71]], { segments: 40 });
+    pin.add(mesh(new BoxGeometry(0.64, 0.66, 0.14), m.gridFin, [0, 0, RADIUS + 0.03]));
+    pin.add(mesh(new BoxGeometry(0.48, 0.5, 0.07), m.gridFin, [0, 0, RADIUS + 0.12]));
+    const boss = revolve([[0, 0], [0.23, 0], [0.18, 0.12], [0.13, 0.16], [0.13, 0.46], [0.18, 0.49], [0.18, 0.56], [0, 0.56]], { segments: 40 });
     pin.add(mesh(boss.rotateX(Math.PI / 2), m.machined, [0, 0, RADIUS + 0.12]));
-    pin.add(mesh(revolve([[0.34, 0], [0.42, 0], [0.4, 0.09], [0.34, 0.11]], { segments: 40 }).rotateX(Math.PI / 2), m.blackGlaze, [0, 0, RADIUS + 0.17]));
-    for (const x of [-0.38, -0.13, 0.13, 0.38]) {
+    for (const x of [-0.26, 0, 0.26]) {
       const gusset = loft([x - 0.022, x + 0.022].map((at) => ({
-        polygon: [[RADIUS, -0.86], [RADIUS + 0.1, -0.86], [RADIUS + 0.34, -0.34], [RADIUS + 0.34, -0.26], [RADIUS, -0.26]] satisfies P2[],
+        polygon: [[RADIUS, -0.72], [RADIUS + 0.06, -0.72], [RADIUS + 0.24, -0.3], [RADIUS + 0.24, -0.2], [RADIUS, -0.2]] satisfies P2[],
         map: (z: number, y: number) => new Vector3(at, y, z),
       })));
-      pin.add(mesh(gusset, m.titanium));
+      pin.add(mesh(gusset, m.gridFin));
     }
     s.at(phi, pin, m.stringer, "outside");
   }
@@ -366,6 +399,11 @@ function nose(m: Materials): Section {
   const contour = noseContour();
   const [bottom] = SECTION_SPAN.shipNose;
   s.hull(contour);
+  // Tiles wrap the whole tip. The part over the leeward panel opens with it.
+  const cap = (start: number, end: number) => tiledShell(m, contour, bottom, { start, sweep: end - start }, NOSECAP_Y);
+  const [from, to] = [VEHICLE_WEDGE.center - VEHICLE_WEDGE.width / 2, VEHICLE_WEDGE.center + VEHICLE_WEDGE.width / 2];
+  s.at(Math.PI, cap(from, to), m.hullTps, "outside");
+  s.outside.add(cap(LEEWARD.start, from), cap(to, LEEWARD.start + LEEWARD.sweep));
   const skin = (y: number) => {
     const slope = (shipOuterRadius(y + 0.05) - shipOuterRadius(y - 0.05)) / 0.1;
     return shipOuterRadius(y) - (WALL + 0.012) * Math.hypot(1, slope);
