@@ -3,6 +3,7 @@ import { en, type Messages } from "./en";
 import { es } from "./es";
 import { fr } from "./fr";
 import { it } from "./it";
+import { pt } from "./pt";
 
 export type { LabelText, Messages } from "./en";
 
@@ -13,6 +14,7 @@ export const LANGUAGES = {
   fr: { name: "Français", messages: fr },
   de: { name: "Deutsch", messages: de },
   it: { name: "Italiano", messages: it },
+  pt: { name: "Português", messages: pt },
 } as const satisfies Record<string, { name: string; messages: Messages }>;
 export type Locale = keyof typeof LANGUAGES;
 export const LOCALES = Object.keys(LANGUAGES) as Locale[];
