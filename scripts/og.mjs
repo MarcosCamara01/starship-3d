@@ -10,7 +10,7 @@ await page.addStyleTag({
   content: `
     .app { background: #f2f2f0 !important; }
     .app > :not(.viewport, .og) { display: none !important; }
-    .viewport { left: 560px !important; }
+    .viewport { left: 560px !important; transform: translateX(76px); }
     .og { position: absolute; inset: 0; padding: 56px 64px; color: #111; }
     .og b { display: block; font: 900 40px/1 Archivo, sans-serif; font-stretch: 62%; }
     .og h1 { position: absolute; left: 64px; bottom: 116px; margin: 0; font: 900 208px/0.86 Archivo, sans-serif; font-stretch: 62%; letter-spacing: -0.005em; text-transform: uppercase; }
