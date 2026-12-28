@@ -17,7 +17,7 @@ const { values: o, positionals } = parseArgs({
     js: { type: "string" },
     "no-ui": { type: "boolean" },
     size: { type: "string" },
-    url: { type: "string", default: "http://localhost:5191/" },
+    url: { type: "string", default: process.env.URL ?? "http://localhost:5191/" },
   },
 });
 const name = positionals[0] ?? "shot";

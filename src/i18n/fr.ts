@@ -52,7 +52,6 @@ export const fr: Messages = {
     openPlateTitled: (number, title) => `Ouvrir la fiche ${number}, ${title}`,
 
     language: "Langue",
-    audio: "Son",
     fullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
     close: "Fermer",
@@ -120,13 +119,14 @@ export const fr: Messages = {
     fireOrCutOff: "Mise à feu ou coupure",
     previousOrNextPart: "Pièce précédente ou suivante",
 
-    about: "À propos de cette archive",
+    about: "À propos de ce modèle",
     aboutIntro: (plates) =>
-      `Archive technique interactive du Starship. Chacune de ses ${plates} fiches permet de voir une pièce en coupe, de la démonter ou de la faire fonctionner.`,
+      `Modèle 3D interactif du Starship en coupe. Chacune de ses ${plates} fiches permet de voir une pièce en coupe, de la démonter ou de la faire fonctionner.`,
     aboutSources:
       "Le Raptor 3 et les détails de la séparation à chaud suivent le Block 3 lorsque les données du Block 2 ne sont pas publiques. Les valeurs marquées « est. » sont des estimations.",
+    aboutAuthor: "Conception et développement",
     aboutLegal: "Projet indépendant, sans affiliation avec SpaceX.",
-    pageDescription: "Archive technique interactive du Starship Block 2 de SpaceX, vaisseau et booster.",
+    pageDescription: "Modèle 3D interactif en coupe du Starship Block 2 de SpaceX, vaisseau et booster.",
     model: "Modèle 3D interactif du Starship",
   },
 
@@ -333,7 +333,7 @@ export const fr: Messages = {
       specs: [
         ["Nombre", "2"],
         ["Actionnement", "Électrique"],
-        ["Débattement dans cette archive", "0 à 90°"],
+        ["Débattement dans ce modèle", "0 à 90°"],
         ["Évolution sur le Block 2", "Plus petits, décalés sous le vent"],
         ["Face au vent", "Tuiles en céramique"],
       ],
@@ -348,7 +348,7 @@ export const fr: Messages = {
       specs: [
         ["Nombre", "2"],
         ["Actionnement", "Électrique"],
-        ["Débattement dans cette archive", "0 à 90°"],
+        ["Débattement dans ce modèle", "0 à 90°"],
         ["Structure", "Acier inoxydable soudé"],
         ["Face au vent", "Tuiles en céramique"],
       ],
@@ -364,7 +364,7 @@ export const fr: Messages = {
         ["Source d’énergie", "Batteries embarquées"],
         ["Type de moteur", "Électrique, redondant"],
         ["Réduction", "À plusieurs étages (est.)"],
-        ["Débattement dans cette archive", "0 à 90°"],
+        ["Débattement dans ce modèle", "0 à 90°"],
         ["Couple", "Non publié"],
       ],
     },
@@ -435,7 +435,7 @@ export const fr: Messages = {
       summary: "Trois moteurs atmosphériques orientables, entourés d’une couronne de trois moteurs fixes pour le vide.",
       body: [
         "Les six moteurs fonctionnent pendant la montée vers l’orbite. Les moteurs pour le vide sont plus efficaces hors de l’atmosphère. Les moteurs centraux pilotent le vaisseau et assurent l’allumage d’atterrissage.",
-        "Le Block 2 a volé avec le Raptor 2. Cette archive montre le Raptor 3, qui refroidit lui-même ses surfaces externes et se passe de bouclier thermique séparé.",
+        "Le Block 2 a volé avec le Raptor 2. Ce modèle montre le Raptor 3, qui refroidit lui-même ses surfaces externes et se passe de bouclier thermique séparé.",
       ],
       specs: [
         ["Moteurs", "3 atmosphériques, 3 pour le vide"],
@@ -488,7 +488,7 @@ export const fr: Messages = {
         ["Nombre", "4"],
         ["Matériau", "Acier soudé"],
         ["Actionnement", "Électrique"],
-        ["Braquage dans cette archive", "±25°"],
+        ["Braquage dans ce modèle", "±25°"],
         ["Masse", "Environ 3 t chacune (est.)"],
         ["Block 3", "3 ailettes plus grandes"],
       ],
@@ -642,7 +642,7 @@ export const fr: Messages = {
         ["Actionneurs par moteur", "2"],
         ["Actionnement", "Électrique"],
         ["Débattement sur le véhicule", "Jusqu’à 15° (est.)"],
-        ["Débattement dans cette archive", "±8°"],
+        ["Débattement dans ce modèle", "±8°"],
         ["Moteurs orientables", "13 booster, 3 vaisseau"],
       ],
     },

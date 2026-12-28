@@ -26,7 +26,7 @@ interface Callout {
   anchor: LabelAnchor;
   element: HTMLDivElement;
   line: SVGPolylineElement;
-  dot: SVGCircleElement;
+  dot: SVGRectElement;
   side: -1 | 1 | 0;
   x: number;
   y: number;
@@ -68,8 +68,9 @@ export class LabelLayer {
       const element = document.createElement("div");
       element.className = "callout";
       const line = document.createElementNS(SVG, "polyline");
-      const dot = document.createElementNS(SVG, "circle");
-      dot.setAttribute("r", "2.5");
+      const dot = document.createElementNS(SVG, "rect");
+      dot.setAttribute("width", "5");
+      dot.setAttribute("height", "5");
       this.svg.append(line, dot);
       this.root.append(element);
       return { anchor, element, line, dot, side: 0, x: 0, y: 0, width: 0, row: 0, at: null };
@@ -141,8 +142,8 @@ export class LabelLayer {
         const elbow = side === -1 ? edge + 18 : edge - 18;
         const from = side === -1 ? edge + 4 : edge - 4;
         c.line.setAttribute("points", `${from},${c.at} ${elbow},${c.at} ${c.x},${c.y}`);
-        c.dot.setAttribute("cx", String(c.x));
-        c.dot.setAttribute("cy", String(c.y));
+        c.dot.setAttribute("x", (c.x - 2.5).toFixed(1));
+        c.dot.setAttribute("y", (c.y - 2.5).toFixed(1));
       }
     }
   }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { messagesFor } from "./i18n";
 import { Viewer } from "./scene/viewer";
 import "./scene/viewer.css";
-import { SoundEngine } from "./soundEngine";
 import { useArchive } from "./store";
 import { Interface } from "./ui/Interface";
 
@@ -20,13 +19,9 @@ export function App() {
   useEffect(() => {
     if (!host.current) return;
     const v = new Viewer(host.current);
-    const sound = new SoundEngine(v);
     setViewer(v);
     if (import.meta.env.DEV) window.__archive = { store: useArchive, viewer: v };
-    return () => {
-      sound.dispose();
-      v.dispose();
-    };
+    return () => v.dispose();
   }, []);
 
   const locale = useArchive((s) => s.locale);

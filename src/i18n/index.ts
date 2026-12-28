@@ -20,7 +20,7 @@ export const LOCALES = Object.keys(LANGUAGES) as Locale[];
 export const messagesFor = (locale: Locale): Messages => LANGUAGES[locale].messages;
 
 const isLocale = (value: string | null | undefined): value is Locale => LOCALES.some((l) => l === value);
-const STORAGE_KEY = "starship-archive.locale";
+const STORAGE_KEY = "starship.locale";
 
 /** The visitor's last choice, else the first browser language with a catalogue, else English. */
 export function initialLocale(): Locale {

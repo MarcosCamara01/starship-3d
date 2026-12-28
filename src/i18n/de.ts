@@ -52,7 +52,6 @@ export const de: Messages = {
     openPlateTitled: (number, title) => `Tafel ${number} öffnen, ${title}`,
 
     language: "Sprache",
-    audio: "Ton",
     fullscreen: "Vollbild",
     exitFullscreen: "Vollbild beenden",
     close: "Schließen",
@@ -120,13 +119,14 @@ export const de: Messages = {
     fireOrCutOff: "Zünden oder abschalten",
     previousOrNextPart: "Voriges oder nächstes Bauteil",
 
-    about: "Über dieses Archiv",
+    about: "Über dieses Modell",
     aboutIntro: (plates) =>
-      `Ein interaktives technisches Archiv zum Starship. Auf jeder der ${plates} Tafeln lässt sich ein Bauteil aufschneiden, zerlegen oder in Betrieb setzen.`,
+      `Ein interaktives 3D-Schnittmodell des Starship. Auf jeder der ${plates} Tafeln lässt sich ein Bauteil aufschneiden, zerlegen oder in Betrieb setzen.`,
     aboutSources:
       "Raptor 3 und die Details der Heißtrennung folgen Block 3, wo zu Block 2 keine öffentlichen Daten vorliegen. Mit „gesch.“ markierte Werte sind geschätzt.",
+    aboutAuthor: "Design und Entwicklung",
     aboutLegal: "Unabhängiges Projekt. Keine Verbindung zu SpaceX.",
-    pageDescription: "Interaktives technisches Archiv des vollständigen Starship Block 2 von SpaceX.",
+    pageDescription: "Interaktives 3D-Schnittmodell des vollständigen Starship Block 2 von SpaceX.",
     model: "Interaktives 3D-Modell des Starship",
   },
 
@@ -332,7 +332,7 @@ export const de: Messages = {
       specs: [
         ["Anzahl", "2"],
         ["Antrieb", "Elektrisch"],
-        ["Stellbereich in diesem Archiv", "0 bis 90°"],
+        ["Stellbereich in diesem Modell", "0 bis 90°"],
         ["Änderung bei Block 2", "Kleiner, nach Lee versetzt"],
         ["Luvseite", "Keramikkacheln"],
       ],
@@ -347,7 +347,7 @@ export const de: Messages = {
       specs: [
         ["Anzahl", "2"],
         ["Antrieb", "Elektrisch"],
-        ["Stellbereich in diesem Archiv", "0 bis 90°"],
+        ["Stellbereich in diesem Modell", "0 bis 90°"],
         ["Struktur", "Geschweißter Edelstahl"],
         ["Luvseite", "Keramikkacheln"],
       ],
@@ -363,7 +363,7 @@ export const de: Messages = {
         ["Energiequelle", "Bordbatterien"],
         ["Motortyp", "Elektrisch, redundant"],
         ["Untersetzung", "Mehrstufig (gesch.)"],
-        ["Stellbereich in diesem Archiv", "0 bis 90°"],
+        ["Stellbereich in diesem Modell", "0 bis 90°"],
         ["Drehmoment", "Nicht veröffentlicht"],
       ],
     },
@@ -434,7 +434,7 @@ export const de: Messages = {
       summary: "Drei schwenkbare Triebwerke für Meereshöhe in einem Ring aus drei starren Vakuumtriebwerken.",
       body: [
         "Auf dem Weg in die Umlaufbahn brennen alle sechs Triebwerke. Die Vakuumtriebwerke sind oberhalb der Atmosphäre effizienter. Die zentralen Triebwerke steuern das Schiff und übernehmen die Landebrennphase.",
-        "Block 2 flog mit Raptor 2. Dieses Archiv zeigt Raptor 3, das seine Außenseite selbst kühlt und keinen separaten Hitzeschild braucht.",
+        "Block 2 flog mit Raptor 2. Dieses Modell zeigt Raptor 3, das seine Außenseite selbst kühlt und keinen separaten Hitzeschild braucht.",
       ],
       specs: [
         ["Triebwerke", "3 für Meereshöhe, 3 für Vakuum"],
@@ -487,7 +487,7 @@ export const de: Messages = {
         ["Anzahl", "4"],
         ["Werkstoff", "Geschweißter Stahl"],
         ["Antrieb", "Elektrisch"],
-        ["Ausschlag in diesem Archiv", "±25°"],
+        ["Ausschlag in diesem Modell", "±25°"],
         ["Masse", "Je etwa 3 t (gesch.)"],
         ["Block 3", "3 größere Flossen"],
       ],
@@ -641,7 +641,7 @@ export const de: Messages = {
         ["Aktuatoren pro Triebwerk", "2"],
         ["Antrieb", "Elektrisch"],
         ["Schwenkbereich am Fahrzeug", "Bis zu 15° (gesch.)"],
-        ["Schwenkbereich in diesem Archiv", "±8°"],
+        ["Schwenkbereich in diesem Modell", "±8°"],
         ["Schwenkbare Triebwerke", "13 am Booster, 3 am Schiff"],
       ],
     },

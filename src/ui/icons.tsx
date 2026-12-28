@@ -1,38 +1,24 @@
 import type { ReactNode } from "react";
 import type { PartId } from "../types";
 
+/** Square caps and miter joins at stroke 2, so the glyphs read as cut, not drawn. */
 const UI = {
-  index: <path d="M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z" />,
-  soundOn: <path d="M3.5 7.75v4.5h2.75L10 15.5v-11L6.25 7.75zM12.75 7.5a3.5 3.5 0 0 1 0 5M15 5.25a6.7 6.7 0 0 1 0 9.5" />,
-  soundOff: <path d="M3.5 7.75v4.5h2.75L10 15.5v-11L6.25 7.75zM13 8l4 4M17 8l-4 4" />,
-  help: (
-    <>
-      <path d="M7.25 7.5a2.75 2.75 0 1 1 4.1 2.4c-.85.5-1.35 1-1.35 2.1" />
-      <path d="M10 15v.01" strokeWidth="2" />
-    </>
-  ),
+  index: <path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z" fill="currentColor" stroke="none" />,
+  help: <path d="M7 7.25a3 3 0 1 1 3 3V12.5M10 15.5v.01" />,
   expand: <path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" />,
   contract: <path d="M7.5 3.5v4h-4M16.5 7.5h-4v-4M12.5 16.5v-4h4M3.5 12.5h4v4" />,
   info: (
     <>
-      <path d="M10 9.25V14" />
-      <path d="M10 6.25v.01" strokeWidth="2" />
+      <path d="M10 9.5V14M10 6.25v.01" />
       <circle cx="10" cy="10" r="7" />
     </>
   ),
   plus: <path d="M10 4.5v11M4.5 10h11" />,
   minus: <path d="M4.5 10h11" />,
-  frame: (
-    <>
-      <path d="M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13" />
-      <circle cx="10" cy="10" r="2.5" />
-    </>
-  ),
+  frame: <path d="M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M8.5 8.5h3v3h-3z" />,
   rotateLeft: <path d="M4 3.5v4h4M4.4 7.5A6.25 6.25 0 1 1 3.9 11.5" />,
   rotateRight: <path d="M16 3.5v4h-4M15.6 7.5a6.25 6.25 0 1 0 .5 4" />,
-  light: (
-    <path d="M7.5 14.5h5M8.5 17h3M10 3a4.75 4.75 0 0 0-2.75 8.6c.5.4.75.9.75 1.4v1.5h4V13c0-.5.25-1 .75-1.4A4.75 4.75 0 0 0 10 3z" />
-  ),
+  light: <path d="M10 2.5a4.5 4.5 0 0 0-2.5 8.25V13h5v-2.25A4.5 4.5 0 0 0 10 2.5zM8 16h4" />,
   label: <path d="M3.5 5h8l5 5-5 5h-8zM7 10h.01" />,
   close: <path d="m5 5 10 10M15 5 5 15" />,
   previous: <path d="m12 4.5-5.5 5.5 5.5 5.5" />,
@@ -44,8 +30,7 @@ const UI = {
     </>
   ),
   play: <path d="M6 4.2v11.6L15.6 10z" fill="currentColor" stroke="none" />,
-  pause: <path d="M5.5 4.5h3v11h-3zM11.5 4.5h3v11h-3z" fill="currentColor" stroke="none" />,
-  open: <path d="M8 4.5H4.5v11h11V12M11.5 4.5h4v4M15.5 4.5 9.5 10.5" />,
+  stop: <path d="M5 5h10v10H5z" fill="currentColor" stroke="none" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof UI;
@@ -54,6 +39,14 @@ export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 20 20" aria-hidden="true">
       {UI[name]}
+    </svg>
+  );
+}
+
+export function GitHubMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
     </svg>
   );
 }

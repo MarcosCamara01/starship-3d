@@ -107,24 +107,24 @@ function BenchControlsList() {
       <div className="bench-head">
         <h2>{ui.testBench}</h2>
         <button type="button" className="quiet" onClick={resetBench}>
-          {ui.reset}
+          <span>{ui.reset}</span>
         </button>
       </div>
       <FireButton />
       <section>
-        <h3 className="eyebrow">{ui.benchEngines}</h3>
+        <h3 className="heading">{ui.benchEngines}</h3>
         <BenchSlider field="throttle" />
         <BenchSwitch field="slowMotion" />
         <BenchSlider field="gimbal" />
         <BenchSwitch field="gimbalSweep" />
       </section>
       <section>
-        <h3 className="eyebrow">{ui.benchSurfaces}</h3>
+        <h3 className="heading">{ui.benchSurfaces}</h3>
         <BenchSlider field="flaps" />
         <BenchSlider field="gridFins" />
       </section>
       <section>
-        <h3 className="eyebrow">{ui.benchStaging}</h3>
+        <h3 className="heading">{ui.benchStaging}</h3>
         <BenchSlider field="stageSep" />
         <BenchSwitch field="thermal" />
         <HotspotSwitch />

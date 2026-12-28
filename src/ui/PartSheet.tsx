@@ -141,8 +141,8 @@ export function PartSheet() {
 
         <div className="sheet-scroll" key={id}>
           <p className="sheet-plate">
-            <span className="mono">
-              {partNumber(id)} / {PART_IDS.length}
+            <span>
+              <b>{partNumber(id)}</b> / {PART_IDS.length}
             </span>
             <span className="eyebrow">{ui.categories[plate.category]}</span>
           </p>
@@ -190,7 +190,7 @@ export function PartSheet() {
             ))}
           </div>
 
-          <h3 className="eyebrow">{ui.specifications}</h3>
+          <h3 className="heading">{ui.specifications}</h3>
           <dl className="specs">
             {text.specs.map(([label, value]) => (
               <div key={label}>
@@ -200,12 +200,15 @@ export function PartSheet() {
             ))}
           </dl>
 
-          <h3 className="eyebrow">{ui.relatedParts}</h3>
+          <h3 className="heading">{ui.relatedParts}</h3>
           <div className="related">
             {plate.related.map((other) => (
-              <button key={other} type="button" className="chip" onClick={() => openPart(other)}>
-                <span className="mono">{partNumber(other)}</span>
-                {parts[other].title}
+              <button key={other} type="button" className="part-row" onClick={() => openPart(other)}>
+                <span className="row-body">
+                  <span className="mono">{partNumber(other)}</span>
+                  {parts[other].title}
+                </span>
+                <Icon name="next" />
               </button>
             ))}
           </div>
