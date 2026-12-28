@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from "three";
 import { DOME_HEIGHT, RADIUS, RING_HEIGHT, SECTION_SPAN, sectionLift, VEHICLE_WEDGE, WALL } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
-import { baked, domeContour, Fader, merge, mesh, pipe, polar, revolve, ring, splitSolid, TAU, wall, type P2 } from "../kit";
+import { domeContour, Fader, merge, mesh, pipe, polar, revolve, ring, splitSolid, TAU, wall, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { bar, cover, loft, offsetContour, onHull, patch, perforatedArc } from "./shapes";
 
@@ -47,15 +47,14 @@ export class Section {
   readonly leeward = new Group();
   private readonly panel = new Group();
   private readonly domeCut = new Group();
-  private readonly fader = new Fader();
-  /** Section faces lie inside the metal until something opens. */
-  private readonly faces: Mesh[] = [];
+  private readonly fader: Fader;
   private baked: { inside: Group; panel: Group; domeCut: Group } | null = null;
 
   constructor(
     readonly id: SectionId,
     readonly m: Materials,
   ) {
+    this.fader = new Fader((source) => m.alloys.copy(source));
     this.group.add(this.interior, this.leeward);
   }
 
@@ -92,7 +91,7 @@ export class Section {
     this.split(profile, material, 96, this.inside, this.domeCut);
   }
 
-  /** The two halves join the baked trees, which keeps a section to one draw call per material. */
+  /** The two halves join the baked trees, which keeps a section to a few draw calls. */
   private split(profile: readonly P2[], material: Material, segments: number, body: Group, wedge: Group): { body: Mesh; wedge: Mesh } {
     const s = splitSolid({ profile, material, cap: this.m.cutFace, wedge: VEHICLE_WEDGE, segments });
     body.add(s.body);
@@ -267,19 +266,17 @@ export class Section {
 
   /** Call once, after the last part. */
   finish(): void {
-    // One metal on the moving panel saves a draw call per section, and nobody sees it up close.
+    // The moving panel is all plain metal. Nobody sees it up close.
     this.panel.traverse((o) => {
       if (o instanceof Mesh && o.material === this.m.machined) o.material = this.m.stringer;
     });
-    const parts = { inside: baked(this.inside), panel: baked(this.panel), domeCut: baked(this.domeCut) };
-    const outside = baked(this.outside);
+    const { alloys } = this.m;
+    const parts = { inside: alloys.cast(this.inside), panel: alloys.cast(this.panel), domeCut: alloys.cast(this.domeCut) };
+    const outside = alloys.cast(this.outside);
     // Behind the hull only the domes are large enough for their shadow to read.
     for (const child of parts.inside.children) child.castShadow = child instanceof Mesh && child.material === this.m.steel;
     this.group.add(outside, parts.inside, parts.panel, parts.domeCut);
     this.baked = parts;
-    for (const tree of [outside, ...Object.values(parts)]) {
-      for (const child of tree.children) if (child instanceof Mesh && child.material === this.m.cutFace) this.faces.push(child);
-    }
     for (const child of [...parts.panel.children, ...parts.domeCut.children]) {
       if (child instanceof Mesh) child.material = this.fader.of(child.material);
     }
@@ -299,7 +296,6 @@ export class Section {
     this.leeward.visible = closed;
     inside.visible = !enclosed || f.cut > 0 || f.explode > 0;
     domeCut.visible = closed && inside.visible;
-    for (const face of this.faces) face.visible = f.cut > 0 || f.explode > 0;
     this.fader.fade(f.cut);
   }
 }

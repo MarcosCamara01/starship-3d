@@ -528,7 +528,7 @@ export function createBooster(m: Materials): Booster {
 
   const { center, inner, outer, gimbalY } = BOOSTER_ENGINES;
   const bank = new EngineBank(
-    raptorExterior("seaLevel", "low", m),
+    m.alloys.parts(raptorExterior("seaLevel", "low", m)),
     [
       ...seats({ ...center, y: gimbalY, gimbals: true, group: "center" }),
       ...seats({ ...inner, y: gimbalY, gimbals: true, group: "inner" }),

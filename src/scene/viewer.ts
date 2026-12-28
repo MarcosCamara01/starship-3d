@@ -104,7 +104,8 @@ export class Viewer {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 2000);
   private readonly controls: OrbitControls;
-  private readonly materials = createMaterials();
+  private readonly small = Math.min(innerWidth, innerHeight) < 600;
+  private readonly materials = createMaterials(this.small);
   private readonly vehicle = createFullStack(this.materials);
   private readonly assemblies = new Map<AssemblyId, Assembly>();
   private readonly floor: StudioFloor;
@@ -148,7 +149,6 @@ export class Viewer {
   private waiting: { state: ArchiveState; id: AssemblyId; since: number } | null = null;
 
   constructor(private readonly container: HTMLElement) {
-    const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
@@ -160,7 +160,7 @@ export class Viewer {
     container.append(this.renderer.domElement);
 
     this.scene.environment = studioEnvironment(this.renderer);
-    this.floor = new StudioFloor(small ? 1024 : 2048);
+    this.floor = new StudioFloor(this.small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
     this.cabinLights = [
       [0, 111.3, -2.5],
@@ -364,14 +364,23 @@ export class Viewer {
       renderer.render(scene, eye);
       renderer.setScissorTest(false);
     });
+    if (id !== "vehicle" && this.stageRoot !== this.model(id).root) this.release(this.assembly(id));
     this.floor.fit(this.bounds);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, this.camera);
   }
 
+  /** Frees the GPU copy of a model that leaves the stage. Three sends it again when it returns, within a frame. */
+  private release({ root }: Assembly): void {
+    root.traverse((o) => {
+      if (o instanceof Mesh) o.geometry.dispose();
+    });
+  }
+
   private applyStage(changed: boolean): void {
     const { stage, pose } = this.view;
     if (changed) {
+      for (const a of this.assemblies.values()) if (a.root === this.stageRoot) this.release(a);
       this.vehicle.root.visible = stage.kind === "vehicle";
       for (const a of this.assemblies.values()) a.root.visible = false;
       if (stage.kind === "assembly") {

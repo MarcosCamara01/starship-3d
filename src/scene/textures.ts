@@ -1,4 +1,15 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, NoColorSpace, type ColorSpace } from "three";
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  NoColorSpace,
+  RedFormat,
+  RepeatWrapping,
+  RGFormat,
+  SRGBColorSpace,
+  Texture,
+  type ColorSpace,
+} from "three";
 import { RADIUS, RING_HEIGHT } from "../dimensions";
 
 /**
@@ -18,19 +29,65 @@ function rng(seed: number): Rng {
 }
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+type Period = readonly [number, number];
 
-function paint(w: number, h: number, period: readonly [number, number], space: ColorSpace, draw: Draw): CanvasTexture {
+/** Largest side of a map. A phone shows a 9 m barrel in 780 device pixels, so half the detail never reaches the glass. */
+let limit = Infinity;
+
+function drawn(w: number, h: number, draw: Draw): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is unavailable, so material textures cannot be drawn");
   draw(ctx, w, h);
-  const tex = new CanvasTexture(canvas);
+  if (Math.max(w, h) <= limit) return canvas;
+  return drawn(Math.min(w, limit), Math.min(h, limit), (small, sw, sh) => {
+    small.imageSmoothingQuality = "high";
+    small.drawImage(canvas, 0, 0, sw, sh);
+  });
+}
+
+/** Paints when three first reads the image, to upload it. A map that is not in view at boot is left to the warm-up. */
+function laid<T extends Texture>(tex: T, period: Period, image: () => unknown): T {
+  let painted: unknown;
+  Object.defineProperty(tex.source, "data", { get: () => (painted ??= image()) });
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.repeat.set(1 / period[0], 1 / period[1]);
-  tex.colorSpace = space;
   tex.anisotropy = 16;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function paint(w: number, h: number, period: Period, space: ColorSpace, draw: Draw): Texture {
+  const tex = laid(new Texture(), period, () => drawn(w, h, draw));
+  tex.colorSpace = space;
+  return tex;
+}
+
+/**
+ * Grey maps without the three channels a canvas repeats. Three reads bump from red and roughness from green,
+ * so a relief alone takes one byte per texel and a finish with roughness takes two.
+ */
+function mask(w: number, h: number, period: Period, relief: Draw | null, roughness: Draw | null): DataTexture {
+  const channels = roughness ? [relief, roughness] : [relief];
+  const image = () => {
+    const layers = channels.map((draw) => draw && drawn(w, h, draw));
+    const { width, height } = layers.find((layer) => layer)!;
+    const data = new Uint8Array(width * height * layers.length);
+    layers.forEach((layer, channel) => {
+      if (!layer) return;
+      const texels = new Uint32Array(layer.getContext("2d")!.getImageData(0, 0, width, height).data.buffer);
+      for (let i = 0, to = channel; i < texels.length; i++, to += layers.length) data[to] = texels[i]! & 255;
+    });
+    return { data, width, height };
+  };
+  const tex = laid(new DataTexture(null, w, h, roughness ? RGFormat : RedFormat), period, image);
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.flipY = true;
+  tex.unpackAlignment = 1;
   return tex;
 }
 
@@ -143,7 +200,7 @@ function steelMaps() {
     clouds(ctx, w, h, 5, 6, 0.05);
     brushed(ctx, w, h, 9, 2600, 0.05, "x");
   });
-  const roughness = paint(1024, 1024, STEEL_PERIOD, NoColorSpace, (ctx, w, h) => {
+  const roughness: Draw = (ctx, w, h) => {
     ctx.fillStyle = grey(92);
     ctx.fillRect(0, 0, w, h);
     for (const c of steelCourses(h, w, 11)) {
@@ -156,9 +213,9 @@ function steelMaps() {
     }
     clouds(ctx, w, h, 21, 8, 0.14);
     brushed(ctx, w, h, 23, 1800, 0.12, "x");
-  });
+  };
   // Oil-canning between welds is what makes real Starship reflections ripple.
-  const bump = paint(1024, 1024, STEEL_PERIOD, NoColorSpace, (ctx, w, h) => {
+  const bump: Draw = (ctx, w, h) => {
     ctx.fillStyle = grey(128);
     ctx.fillRect(0, 0, w, h);
     clouds(ctx, w, h, 31, 5, 0.1);
@@ -170,8 +227,8 @@ function steelMaps() {
       ctx.fillStyle = grey(200, 0.7);
       ctx.fillRect(c.seamX - 2, c.y, 4, c.height);
     }
-  });
-  return { color, roughness, bump };
+  };
+  return { color, surface: mask(1024, 1024, STEEL_PERIOD, bump, roughness) };
 }
 
 /* ---------- Corrugated cladding of the booster chines: one ring course high ---------- */
@@ -352,7 +409,7 @@ function tpsMaps() {
     });
     clouds(ctx, w, h, 41, 7, 0.18);
   });
-  const roughness = paint(768, 776, TPS_PERIOD, NoColorSpace, (ctx, w, h) => {
+  const roughness = mask(768, 776, TPS_PERIOD, null, (ctx, w, h) => {
     ctx.fillStyle = grey(250);
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
@@ -361,7 +418,7 @@ function tpsMaps() {
       ctx.fill();
     });
   });
-  const bump = paint(W, H, TPS_PERIOD, NoColorSpace, (ctx, w, h) => {
+  const bump = mask(W, H, TPS_PERIOD, (ctx, w, h) => {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
@@ -371,7 +428,7 @@ function tpsMaps() {
         ctx.fill();
       }
     });
-  });
+  }, null);
   return { color, roughness, bump };
 }
 
@@ -397,7 +454,7 @@ function channelMaps() {
     }
     clouds(ctx, w, h, 51, 4, 0.2);
   });
-  const bump = paint(512, 64, period, NoColorSpace, (ctx, w, h) => {
+  const bump = mask(512, 64, period, (ctx, w, h) => {
     const p = w / RIBS;
     for (let i = 0; i < RIBS; i++) {
       const g = ctx.createLinearGradient(i * p, 0, (i + 1) * p, 0);
@@ -409,7 +466,7 @@ function channelMaps() {
       ctx.fillStyle = g;
       ctx.fillRect(i * p, 0, p, h);
     }
-  });
+  }, null);
   return { color, bump };
 }
 
@@ -437,17 +494,17 @@ function bellRibMaps() {
 
 function castMaps() {
   const period = [0.5, 0.5] as const;
-  const roughness = paint(512, 512, period, NoColorSpace, (ctx, w, h) => {
+  const roughness: Draw = (ctx, w, h) => {
     ctx.fillStyle = grey(140);
     ctx.fillRect(0, 0, w, h);
     clouds(ctx, w, h, 61, 12, 0.25);
-  });
-  const bump = paint(512, 512, period, NoColorSpace, (ctx, w, h) => {
+  };
+  const bump: Draw = (ctx, w, h) => {
     ctx.fillStyle = grey(128);
     ctx.fillRect(0, 0, w, h);
     clouds(ctx, w, h, 63, 60, 0.5);
-  });
-  return { roughness, bump };
+  };
+  return { surface: mask(512, 512, period, bump, roughness) };
 }
 
 function brushedMaps() {
@@ -457,7 +514,7 @@ function brushedMaps() {
     ctx.fillRect(0, 0, w, h);
     brushed(ctx, w, h, 71, 2600, 0.12, "x");
   });
-  const roughness = paint(512, 512, period, NoColorSpace, (ctx, w, h) => {
+  const roughness = mask(512, 512, period, null, (ctx, w, h) => {
     ctx.fillStyle = grey(128);
     ctx.fillRect(0, 0, w, h);
     brushed(ctx, w, h, 73, 4200, 0.35, "x");
@@ -467,7 +524,7 @@ function brushedMaps() {
 
 function fibreMaps() {
   const period = [0.25, 0.25] as const;
-  const bump = paint(512, 512, period, NoColorSpace, (ctx, w, h) => {
+  const bump = mask(512, 512, period, (ctx, w, h) => {
     ctx.fillStyle = grey(120);
     ctx.fillRect(0, 0, w, h);
     const random = rng(81);
@@ -483,11 +540,13 @@ function fibreMaps() {
       ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
       ctx.stroke();
     }
-  });
+  }, null);
   return { bump };
 }
 
-export function createTextures() {
+/** `largest` caps the side of every map, in texels. */
+export function createTextures(largest = Infinity) {
+  limit = largest;
   return {
     steel: steelMaps(),
     chine: chineMaps(),

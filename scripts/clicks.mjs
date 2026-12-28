@@ -441,7 +441,7 @@ async function review() {
     const { store, viewer } = window.__archive;
     store.getState().openPart("raptor3");
     store.setState((s) => ({ part: { ...s.part, placement: "isolated", display: "closed" } }));
-    await new Promise((r) => setTimeout(r, 300));
+    while (viewer.view.stage.kind !== "assembly") await new Promise((r) => setTimeout(r, 50));
     store.setState((s) => ({ part: { ...s.part, display: "exploded" } }));
     return viewer.simulation.frame.explode;
   });

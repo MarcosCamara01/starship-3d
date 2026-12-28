@@ -59,6 +59,7 @@ export function createFullStack(m: Materials): FullStack {
       });
     },
     update(f) {
+      m.alloys.open.value = f.cut > 0 || f.explode > 0 ? 1 : 0;
       for (const s of sections) s.update(f, enclosed.get(s.id) ?? false);
       booster.update(f);
       const gap = sectionLift("shipAft", f.explode, f.stageSep) - sectionLift("hotStage", f.explode, f.stageSep);

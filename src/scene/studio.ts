@@ -3,18 +3,25 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  DepthFormat,
+  DepthTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
+  LessEqualCompare,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   PMREMGenerator,
+  RedFormat,
   Scene,
   ShadowMaterial,
   SphereGeometry,
   SRGBColorSpace,
+  UnsignedShortType,
   Vector3,
+  WebGLRenderTarget,
   type Box3,
   type Texture,
   type WebGLRenderer,
@@ -111,6 +118,14 @@ export class StudioFloor {
     this.key.shadow.mapSize.set(shadowSize, shadowSize);
     this.key.shadow.radius = 5;
     this.key.shadow.intensity = 0.8;
+    // Three gives a shadow map four bytes of colour per texel that nothing reads. One is the least it can have.
+    // Sixteen bits of depth tell 3 mm apart on the full stack, where the bias alone is 5 cm.
+    const map = new WebGLRenderTarget(shadowSize, shadowSize, { format: RedFormat });
+    map.depthTexture = new DepthTexture(shadowSize, shadowSize, UnsignedShortType);
+    map.depthTexture.format = DepthFormat;
+    map.depthTexture.compareFunction = LessEqualCompare;
+    map.depthTexture.minFilter = map.depthTexture.magFilter = LinearFilter;
+    this.key.shadow.map = map;
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.shadowPlane = new Mesh(plane, new ShadowMaterial({ color: "#2a231c", opacity: 0.2 }));
     this.shadowPlane.receiveShadow = true;

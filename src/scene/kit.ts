@@ -14,13 +14,14 @@ import {
   Quaternion,
   ShapeUtils,
   SrcAlphaFactor,
+  Texture,
   TubeGeometry,
   Vector2,
   Vector3,
   type Material,
   type Object3D,
 } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pack, shared, type Piece } from "./pack";
 
 /**
  * Shared solid-modelling helpers. Conventions:
@@ -296,21 +297,9 @@ export function boltCircle(count: number, radius: number, size: number, y: numbe
   return mesh(merge(heads), material);
 }
 
+/** One geometry out of many, with UVs, for a mesh that is still to be baked or moved. */
 export function merge(geometries: BufferGeometry[]): BufferGeometry {
-  const flat = geometries.map((g) => {
-    const out = g.index ? g.toNonIndexed() : g.clone();
-    out.clearGroups();
-    for (const name of Object.keys(out.attributes)) {
-      if (name !== "position" && name !== "normal" && name !== "uv") out.deleteAttribute(name);
-    }
-    if (!out.getAttribute("uv")) {
-      out.setAttribute("uv", new BufferAttribute(new Float32Array(out.getAttribute("position").count * 2), 2));
-    }
-    return out;
-  });
-  const merged = mergeGeometries(flat);
-  if (!merged) throw new Error("Geometries could not be merged");
-  return merged;
+  return pack(geometries.map((geometry) => ({ geometry })));
 }
 
 export interface BakedPart {
@@ -318,41 +307,51 @@ export interface BakedPart {
   material: Material;
 }
 
-/** Flatten a static object tree to one geometry per material. Use before instancing or to cut draw calls. */
-export function bake(root: Object3D): BakedPart[] {
+/** Visits every run of triangles in a static tree with its material and its place in the tree. */
+export function pieces(root: Object3D, visit: (material: Material, piece: Piece) => void): void {
   root.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(root.matrixWorld).invert();
-  const buckets = new Map<Material, BufferGeometry[]>();
-  const push = (material: Material | undefined, g: BufferGeometry) => {
-    if (!material) return;
-    const bucket = buckets.get(material);
-    if (bucket) bucket.push(g);
-    else buckets.set(material, [g]);
-  };
   root.traverse((o) => {
     if (!(o instanceof Mesh) || o instanceof InstancedMesh) return;
     const matrix = new Matrix4().multiplyMatrices(inverse, o.matrixWorld);
-    const source: BufferGeometry = o.geometry;
-    const materials: Material | Material[] = o.material;
-    if (Array.isArray(materials) && source.index) {
-      const all = source.index.array;
-      for (const group of source.groups) {
-        if (group.count === 0) continue;
-        const slice = source.clone();
-        slice.setIndex([...all.slice(group.start, group.start + group.count)]);
-        push(materials[group.materialIndex ?? 0], slice.toNonIndexed().applyMatrix4(matrix));
+    const geometry: BufferGeometry = o.geometry;
+    const materials: Material[] = Array.isArray(o.material) ? o.material : [o.material];
+    if (materials.length > 1) {
+      for (const { start, count, materialIndex = 0 } of geometry.groups) {
+        const material = materials[materialIndex];
+        if (material && count > 0) visit(material, { geometry, matrix, start, count });
       }
-    } else {
-      push(Array.isArray(materials) ? materials[0] : materials, source.clone().applyMatrix4(matrix));
+    } else if (materials[0]) {
+      visit(materials[0], { geometry, matrix });
     }
   });
-  return [...buckets].map(([material, list]) => ({ material, geometry: merge(list) }));
+}
+
+/** Whether a material reads UVs. Flat metals do not, and most of the vehicle is flat metal. */
+export const isTextured = (material: Material) => Object.values(material).some((value) => value instanceof Texture);
+
+/** Flatten a static object tree to one geometry per material. Use before instancing or to cut draw calls. */
+export function bake(root: Object3D): BakedPart[] {
+  const buckets = new Map<Material, Piece[]>();
+  pieces(root, (material, piece) => {
+    const bucket = buckets.get(material);
+    if (bucket) bucket.push(piece);
+    else buckets.set(material, [piece]);
+  });
+  return [...buckets].map(([material, list]) => ({ material, geometry: shared(pack(list, { uv: isTextured(material) })) }));
+}
+
+/** A mesh that never moves inside its group. */
+export function fixed(geometry: BufferGeometry, material: Material): Mesh {
+  const m = mesh(geometry, material);
+  m.matrixAutoUpdate = false;
+  return m;
 }
 
 /** Bake a static tree into a new, light group. */
 export function baked(root: Object3D): Group {
   const g = new Group();
-  for (const part of bake(root)) g.add(mesh(part.geometry, part.material));
+  for (const part of bake(root)) g.add(fixed(part.geometry, part.material));
   return g;
 }
 

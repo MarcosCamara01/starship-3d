@@ -1,5 +1,6 @@
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type MeshStandardMaterialParameters } from "three";
 import { SECTION_SPAN } from "../dimensions";
+import { Alloys } from "./alloys";
 import { createTextures } from "./textures";
 
 const metal = (p: MeshStandardMaterialParameters) => new MeshStandardMaterial({ metalness: 1, ...p });
@@ -66,16 +67,17 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
   return material;
 }
 
-export function createMaterials() {
-  const t = createTextures();
+/** `small` is for phones, which show half as many pixels and have less memory to spare. */
+export function createMaterials(small = false) {
+  const t = createTextures(small ? 1024 : undefined);
   const thermal = { value: 0 };
 
   const steel = metal({
     color: "#ffffff",
     map: t.steel.color,
-    roughnessMap: t.steel.roughness,
+    roughnessMap: t.steel.surface,
     roughness: 0.87,
-    bumpMap: t.steel.bump,
+    bumpMap: t.steel.surface,
     bumpScale: 1.2,
   });
   const tps = new MeshStandardMaterial({
@@ -87,7 +89,12 @@ export function createMaterials() {
     bumpScale: 2.2,
   });
 
+  /** Section faces. One flat tone across the archive, so a cut always reads as a cut. */
+  const cutFace = new MeshStandardMaterial({ color: new Color("#d9381e"), roughness: 0.62, metalness: 0 });
+
   return {
+    /** Casts the metals of the vehicle into one draw call per section. */
+    alloys: new Alloys({ cast: t.cast.surface, brushed: t.brushed }, cutFace),
     /** Shared by the ship and the isolated TPS stack. */
     thermal,
     textures: t,
@@ -98,9 +105,9 @@ export function createMaterials() {
     steelInner: metal({
       color: "#b9b7b2",
       map: t.steel.color,
-      roughnessMap: t.steel.roughness,
+      roughnessMap: t.steel.surface,
       roughness: 1.15,
-      bumpMap: t.steel.bump,
+      bumpMap: t.steel.surface,
       bumpScale: 1,
       side: DoubleSide,
     }),
@@ -120,8 +127,8 @@ export function createMaterials() {
     // Machined and cast engine metals
     machined: metal({ color: "#d6d5d1", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.55 }),
     titanium: metal({ color: "#9b958c", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.8 }),
-    inconel: metal({ color: "#7d7770", roughnessMap: t.cast.roughness, roughness: 0.72, bumpMap: t.cast.bump, bumpScale: 0.05 }),
-    castDark: metal({ color: "#535257", roughnessMap: t.cast.roughness, roughness: 0.9, bumpMap: t.cast.bump, bumpScale: 0.14 }),
+    inconel: metal({ color: "#7d7770", roughnessMap: t.cast.surface, roughness: 0.72, bumpMap: t.cast.surface, bumpScale: 0.05 }),
+    castDark: metal({ color: "#535257", roughnessMap: t.cast.surface, roughness: 0.9, bumpMap: t.cast.surface, bumpScale: 0.14 }),
     copper: metal({ color: "#d08a5c", roughness: 0.34 }),
     /** Copper with milled channels running along v. */
     copperChannels: metal({ map: t.channels.color, bumpMap: t.channels.bump, bumpScale: 3, roughness: 0.42 }),
@@ -142,8 +149,7 @@ export function createMaterials() {
     solar: new MeshPhysicalMaterial({ color: "#1a2136", roughness: 0.28, metalness: 0.35, clearcoat: 0.8 }),
     windingCopper: metal({ color: "#c4713a", roughness: 0.48 }),
 
-    /** Section faces. One flat tone across the archive, so a cut always reads as a cut. */
-    cutFace: new MeshStandardMaterial({ color: new Color("#d9381e"), roughness: 0.62, metalness: 0 }),
+    cutFace,
     /** For thin or crowded sections where red would swamp the part. */
     cutFaceMetal: metal({ color: "#e4e2dd", roughness: 0.42 }),
   };
