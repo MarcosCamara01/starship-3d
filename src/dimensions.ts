@@ -8,6 +8,8 @@ import type { SectionId } from "./types";
 export const RADIUS = 4.5;
 export const WALL = 0.05;
 export const RING_HEIGHT = 1.83;
+/** Height of a girth weld, modulo RING_HEIGHT. On Booster 23 one lies 1.6 m above the black band. */
+export const RING_WELD = 1.06;
 export const DOME_HEIGHT = 2;
 
 export const BOOSTER_HEIGHT = 72.3;
@@ -16,7 +18,7 @@ export const STACK_HEIGHT = BOOSTER_HEIGHT + SHIP_HEIGHT;
 
 /** Shell extents in vehicle space, [bottom, top]. */
 export const SECTION_SPAN: Record<SectionId, readonly [number, number]> = {
-  boosterAft: [1.3, 5.75],
+  boosterAft: [2.75, 5.75],
   boosterLox: [5.75, 46.25],
   boosterCh4: [46.25, 62.6],
   /** Upper end of the methane tank, with the grid-fin drives inside it. */

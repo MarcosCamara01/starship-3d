@@ -11,7 +11,7 @@ function calmCopper(m: Materials): MeshStandardMaterial {
     map.needsUpdate = true;
   }
   copy.map = map;
-  copy.bumpMap = null;
+  copy.normalMap = null;
   return copy;
 }
 
@@ -22,22 +22,22 @@ function create(m: Materials) {
   const { cast } = m.textures;
   return {
     /** Printed and hot-pressed powerhead casings: satin silver grey. */
-    casing: metal("#b3b1ac", 0.66, { roughnessMap: cast.roughness, bumpMap: cast.bump, bumpScale: 0.05 }),
+    casing: metal("#bab8b4", 0.84, { roughnessMap: cast.roughness, normalMap: m.inconel.normalMap, normalScale: m.inconel.normalScale }),
     /** Nozzle and chamber jackets, one tone warmer than the powerhead. */
-    jacket: metal("#9a958e", 0.4),
+    jacket: metal("#a8a5a0", 0.44),
     /** Hot-gas wetted walls. */
-    hotWall: metal("#6e645c", 0.7),
+    hotWall: metal("#6a615a", 0.72),
     /** Small ground and polished parts, too small for a brushed texture to land at true scale. */
-    ground: metal("#bdbbb6", 0.32),
+    ground: metal("#b8b6b2", 0.41),
     /** Methane rotors: titanium, a shade darker than the oxygen side. */
-    titanium: metal("#aaa39a", 0.36),
+    titanium: metal("#a39d95", 0.45),
     /** Turbine blisks and stators. */
-    blisk: metal("#8c847b", 0.36),
+    blisk: metal("#878078", 0.43),
     /** Floor of a milled channel, where little light gets in. */
     channelFloor: metal("#8a5031", 0.62),
     hotCopper: calmCopper(m),
     /** Hot-gas side of the copper liners. */
-    linerWall: metal("#c4804f", 0.4),
+    linerWall: metal("#bd7d50", 0.47),
     shadowGap: new MeshStandardMaterial({ color: "#17171a", roughness: 0.9 }),
   } satisfies Record<string, Material>;
 }

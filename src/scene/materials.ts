@@ -1,8 +1,11 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type MeshStandardMaterialParameters } from "three";
+import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, type MeshStandardMaterialParameters, type Texture } from "three";
 import { SECTION_SPAN } from "../dimensions";
-import { createTextures } from "./textures";
+import { CAST_RELIEF, CHANNEL_RELIEF, createTextures, SHEET_RELIEF, STEEL_RELIEF, TPS_RELIEF } from "./textures";
 
 const metal = (p: MeshStandardMaterialParameters) => new MeshStandardMaterial({ metalness: 1, ...p });
+
+/** `gain` is how much too steep the map stores its slopes, `depth` exaggerates the true relief. */
+const relief = (normalMap: Texture, gain: number, depth = 1) => ({ normalMap, normalScale: new Vector2(depth / gain, depth / gain) });
 
 // The baked hull uses vehicle stations. A moving plate uses its own hinge as the origin.
 function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, surface: "hull" | "flap" | "fairing") {
@@ -69,21 +72,18 @@ export function createMaterials() {
   const thermal = { value: 0 };
 
   const steel = metal({
-    color: "#ffffff",
+    color: "#dededd",
     map: t.steel.color,
     roughnessMap: t.steel.roughness,
-    roughness: 0.82,
-    bumpMap: t.steel.bump,
-    bumpScale: 1.2,
+    ...relief(t.steel.normal, STEEL_RELIEF),
   });
   const tps = new MeshStandardMaterial({
     map: t.tps.color,
     roughnessMap: t.tps.roughness,
-    roughness: 1,
     metalness: 0,
-    bumpMap: t.tps.bump,
-    bumpScale: 2.2,
+    ...relief(t.tps.normal, TPS_RELIEF),
   });
+  const cast = relief(t.cast.normal, CAST_RELIEF);
 
   return {
     /** Shared by the ship and the isolated TPS stack. */
@@ -97,40 +97,45 @@ export function createMaterials() {
       color: "#b9b7b2",
       map: t.steel.color,
       roughnessMap: t.steel.roughness,
-      roughness: 1.15,
-      bumpMap: t.steel.bump,
-      bumpScale: 1,
+      roughness: 1.3,
+      ...relief(t.steel.normal, STEEL_RELIEF, 0.7),
       side: DoubleSide,
     }),
     tps,
     hullTps: heatedTiles(tps, thermal, "hull"),
     flapTps: heatedTiles(tps, thermal, "flap"),
     fairingTps: heatedTiles(tps, thermal, "fairing"),
-    stringer: metal({ color: "#a9a7a2", roughness: 0.42 }),
+    stringer: metal({ color: "#aaa9a5", roughness: 0.5 }),
+    /** Thin ribbed sheet of the chines. */
+    sheet: metal({ color: "#d2d1ce", map: t.sheet.color, roughness: 0.52, ...relief(t.sheet.normal, SHEET_RELIEF) }),
+    /** Closing weld of a ring: scrubbed and heat-tinted. */
+    seam: metal({ color: "#8a8680", roughness: 0.6 }),
+    /** Matte black paint of the booster's aft end, its grid fins and the flight engines. */
+    blackPaint: new MeshStandardMaterial({ color: "#222326", roughness: 0.58, metalness: 0 }),
 
     // Machined and cast engine metals
-    machined: metal({ color: "#d6d5d1", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.55 }),
-    titanium: metal({ color: "#9b958c", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.8 }),
-    inconel: metal({ color: "#7d7770", roughnessMap: t.cast.roughness, roughness: 0.72, bumpMap: t.cast.bump, bumpScale: 0.05 }),
-    castDark: metal({ color: "#535257", roughnessMap: t.cast.roughness, roughness: 0.9, bumpMap: t.cast.bump, bumpScale: 0.14 }),
-    copper: metal({ color: "#d08a5c", roughness: 0.34 }),
+    machined: metal({ color: "#cfcecb", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.82 }),
+    titanium: metal({ color: "#98938b", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.98 }),
+    inconel: metal({ color: "#7d7770", roughnessMap: t.cast.roughness, roughness: 0.88, ...cast }),
+    castDark: metal({ color: "#4c4c4e", roughnessMap: t.cast.roughness, roughness: 1, ...cast }),
+    copper: metal({ color: "#c9855a", roughness: 0.42 }),
     /** Copper with milled channels running along v. */
-    copperChannels: metal({ map: t.channels.color, bumpMap: t.channels.bump, bumpScale: 3, roughness: 0.42 }),
-    bolt: metal({ color: "#8b8a87", roughness: 0.38 }),
-    bearing: metal({ color: "#eceae6", roughness: 0.14 }),
-    brass: metal({ color: "#b99a5b", roughness: 0.36 }),
+    copperChannels: metal({ map: t.channels.color, roughness: 0.46, ...relief(t.channels.normal, CHANNEL_RELIEF) }),
+    bolt: metal({ color: "#8b8a87", roughness: 0.46 }),
+    bearing: metal({ color: "#dddbd7", roughness: 0.24 }),
+    brass: metal({ color: "#b2955b", roughness: 0.44 }),
 
     // Propellant wetted parts, tinted so the two circuits stay legible in section
-    loxLine: metal({ color: "#9db4c4", roughness: 0.34 }),
-    ch4Line: metal({ color: "#b7a58c", roughness: 0.36 }),
+    loxLine: metal({ color: "#9aafbd", roughness: 0.46 }),
+    ch4Line: metal({ color: "#b3a38c", roughness: 0.46 }),
 
     // Non-metals
     rubber: new MeshStandardMaterial({ color: "#1d1d1f", roughness: 0.82 }),
     ceramic: new MeshStandardMaterial({ color: "#ebe8e1", roughness: 0.96, bumpMap: t.fibre.bump, bumpScale: 0.5 }),
     ablator: new MeshStandardMaterial({ color: "#695852", roughness: 1, bumpMap: t.fibre.bump, bumpScale: 2.2 }),
-    blackGlaze: new MeshPhysicalMaterial({ color: "#19191b", roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.45 }),
+    blackGlaze: new MeshPhysicalMaterial({ color: "#19191b", roughness: 0.6, clearcoat: 0.12, clearcoatRoughness: 0.55 }),
     whitePaint: new MeshStandardMaterial({ color: "#e9e7e2", roughness: 0.6 }),
-    solar: new MeshPhysicalMaterial({ color: "#1a2136", roughness: 0.28, metalness: 0.35, clearcoat: 0.8 }),
+    solar: new MeshPhysicalMaterial({ color: "#1a2136", roughness: 0.4, metalness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.2 }),
     windingCopper: metal({ color: "#c4713a", roughness: 0.48 }),
 
     /** Section faces. One flat tone across the archive, so a cut always reads as a cut. */

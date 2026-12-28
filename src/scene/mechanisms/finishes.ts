@@ -14,11 +14,11 @@ export function finishes(m: Materials) {
   skin.color.set("#8f8e8c");
   return {
     ...m,
-    machined: metal("#c6c4bf", 0.33),
-    titanium: metal("#928d85", 0.4),
+    machined: metal("#bfbdb9", 0.44),
+    titanium: metal("#8f8a83", 0.48),
     skin,
-    sheet: metal("#8e8c88", 0.5),
-    forged: metal("#77726b", 0.46),
+    sheet: metal("#8e8c88", 0.54),
+    forged: metal("#746f69", 0.52),
     antenna: matte("#a9a8a4"),
     antennaBack: matte("#4a4b4e"),
   };
