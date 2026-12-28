@@ -34,6 +34,38 @@ function paint(w: number, h: number, period: readonly [number, number], space: C
   return tex;
 }
 
+/** Wrapped Sobel in metres. Canvas rows run opposite to texture v. */
+function normalFromHeight(height: CanvasTexture<HTMLCanvasElement>, depth: number) {
+  const canvas = height.image;
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.getImageData(0, 0, w, h);
+  const pixels = image.data;
+  const z = new Uint8Array(w * h);
+  for (let i = 0; i < z.length; i++) z[i] = pixels[4 * i];
+  const sx = depth * w * height.repeat.x / (8 * 255);
+  const sy = depth * h * height.repeat.y / (8 * 255);
+  for (let y = 0; y < h; y++) {
+    const top = ((y + h - 1) % h) * w;
+    const mid = y * w;
+    const bottom = ((y + 1) % h) * w;
+    for (let x = 0; x < w; x++) {
+      const l = x ? x - 1 : w - 1;
+      const r = x + 1 === w ? 0 : x + 1;
+      const a = z[top + l], b = z[top + r], c = z[bottom + l], d = z[bottom + r];
+      const nx = sx * (a + c - b - d + 2 * (z[mid + l] - z[mid + r]));
+      const ny = sy * (c + d - a - b + 2 * (z[bottom + x] - z[top + x]));
+      const scale = 127.5 / Math.sqrt(1 + nx * nx + ny * ny);
+      const i = 4 * (mid + x);
+      pixels[i] = 127.5 + nx * scale;
+      pixels[i + 1] = 127.5 + ny * scale;
+      pixels[i + 2] = 127.5 + scale;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return height;
+}
+
 /** Tileable value noise, several octaves, drawn by scaling small random canvases with wrap padding. */
 function clouds(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, cells: number, alpha: number) {
   const random = rng(seed);
@@ -46,14 +78,17 @@ function clouds(ctx: CanvasRenderingContext2D, w: number, h: number, seed: numbe
     small.height = ny + pad * 2;
     const sctx = small.getContext("2d");
     if (!sctx) return;
-    const values = Array.from({ length: nx * ny }, () => Math.floor(random() * 255));
+    const values = Uint8Array.from({ length: nx * ny }, () => random() * 255);
+    const noise = sctx.createImageData(small.width, small.height);
     for (let y = 0; y < small.height; y++) {
       for (let x = 0; x < small.width; x++) {
-        const v = values[((y - pad + ny) % ny) * nx + ((x - pad + nx) % nx)] ?? 128;
-        sctx.fillStyle = `rgb(${v},${v},${v})`;
-        sctx.fillRect(x, y, 1, 1);
+        const v = values[((y - pad + ny) % ny) * nx + ((x - pad + nx) % nx)];
+        const i = 4 * (y * small.width + x);
+        noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = v;
+        noise.data[i + 3] = 255;
       }
     }
+    sctx.putImageData(noise, 0, 0);
     ctx.save();
     ctx.globalAlpha = alpha / (octave + 1);
     ctx.globalCompositeOperation = "overlay";
@@ -121,22 +156,24 @@ function steelMaps() {
       // Heat tint either side of the girth weld: straw, then a faint blue.
       const tint = ctx.createLinearGradient(0, c.y - 26, 0, c.y + 26);
       tint.addColorStop(0, "rgba(120,130,150,0)");
-      tint.addColorStop(0.3, "rgba(112,120,140,0.16)");
-      tint.addColorStop(0.45, "rgba(150,122,84,0.30)");
-      tint.addColorStop(0.55, "rgba(150,122,84,0.30)");
-      tint.addColorStop(0.7, "rgba(112,120,140,0.16)");
+      tint.addColorStop(0.3, "rgba(88,109,153,0.24)");
+      tint.addColorStop(0.45, "rgba(171,122,63,0.38)");
+      tint.addColorStop(0.55, "rgba(171,122,63,0.38)");
+      tint.addColorStop(0.7, "rgba(88,109,153,0.24)");
       tint.addColorStop(1, "rgba(120,130,150,0)");
-      for (const y of [0, h]) {
+      for (const y of c.y === 0 ? [0, h] : [0]) {
         ctx.save();
-        ctx.translate(0, c.y === 0 ? y : 0);
+        ctx.translate(0, y);
         ctx.fillStyle = tint;
         ctx.fillRect(0, c.y - 26, w, 52);
-        ctx.fillStyle = "rgba(60,58,56,0.55)";
+        ctx.fillStyle = "rgba(74,73,71,0.42)";
         ctx.fillRect(0, c.y - 2, w, 4);
         ctx.restore();
       }
-      ctx.fillStyle = "rgba(120,104,84,0.18)";
+      ctx.fillStyle = "rgba(108,116,151,0.22)";
       ctx.fillRect(c.seamX - 9, c.y, 18, c.height);
+      ctx.fillStyle = "rgba(171,122,63,0.35)";
+      ctx.fillRect(c.seamX - 4, c.y, 8, c.height);
       ctx.fillStyle = "rgba(60,58,56,0.4)";
       ctx.fillRect(c.seamX - 1.5, c.y, 3, c.height);
     }
@@ -144,7 +181,7 @@ function steelMaps() {
     brushed(ctx, w, h, 9, 2600, 0.05, "x");
   });
   const roughness = paint(1024, 1024, STEEL_PERIOD, NoColorSpace, (ctx, w, h) => {
-    ctx.fillStyle = grey(92);
+    ctx.fillStyle = grey(83);
     ctx.fillRect(0, 0, w, h);
     for (const c of steelCourses(h, w, 11)) {
       ctx.fillStyle = grey(c.tone > 0.5 ? 150 : 40, 0.02 + Math.abs(c.tone - 0.5) * 0.2);
@@ -154,24 +191,25 @@ function steelMaps() {
       if (c.y === 0) ctx.fillRect(0, h - 5, w, 5);
       ctx.fillRect(c.seamX - 3, c.y, 6, c.height);
     }
-    clouds(ctx, w, h, 21, 8, 0.14);
+    clouds(ctx, w, h, 21, 8, 0.23);
     brushed(ctx, w, h, 23, 1800, 0.12, "x");
   });
   // Oil-canning between welds is what makes real Starship reflections ripple.
   const bump = paint(1024, 1024, STEEL_PERIOD, NoColorSpace, (ctx, w, h) => {
     ctx.fillStyle = grey(128);
     ctx.fillRect(0, 0, w, h);
-    clouds(ctx, w, h, 31, 5, 0.1);
+    clouds(ctx, w, h, 31, 7, 0.53);
+    brushed(ctx, w, h, 32, 1500, 0.018, "x");
     for (const c of steelCourses(h, w, 11)) {
       for (const y of c.y === 0 ? [0, h] : [c.y]) {
-        ctx.fillStyle = grey(215, 0.85);
-        ctx.fillRect(0, y - 3, w, 6);
+        ctx.fillStyle = grey(208, 0.78);
+        ctx.fillRect(0, y - 1.5, w, 3);
       }
       ctx.fillStyle = grey(200, 0.7);
       ctx.fillRect(c.seamX - 2, c.y, 4, c.height);
     }
   });
-  return { color, roughness, bump };
+  return { color, roughness, normal: normalFromHeight(bump, 0.048) };
 }
 
 /* ---------- Hexagonal heat-shield tiles ---------- */
@@ -214,27 +252,23 @@ function tpsMaps() {
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
       const t = toneOf(i);
-      const v = 30 + t * 15 + (t > 0.95 ? 20 : 0);
+      const v = 28 + t * 13 + (t > 0.98 ? 12 : 0);
       ctx.fillStyle = `rgb(${v},${v},${v + 1.5})`;
       hexPath(ctx, x, y, side * 0.955);
       ctx.fill();
-      ctx.strokeStyle = grey(110, 0.16);
-      ctx.lineWidth = 1.5;
-      hexPath(ctx, x, y, side * 0.93);
-      ctx.stroke();
     });
     clouds(ctx, w, h, 41, 7, 0.18);
   });
   const roughness = paint(768, 776, TPS_PERIOD, NoColorSpace, (ctx, w, h) => {
-    ctx.fillStyle = grey(250);
+    ctx.fillStyle = "rgb(68,250,0)";
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
-      ctx.fillStyle = grey(158 + toneOf(i) * 50);
-      hexPath(ctx, x, y, side * 0.95);
+      ctx.fillStyle = `rgb(255,${129 + toneOf(i) * 57},0)`;
+      hexPath(ctx, x, y, side * 0.956);
       ctx.fill();
     });
   });
-  const bump = paint(W, H, TPS_PERIOD, NoColorSpace, (ctx, w, h) => {
+  const bump = paint(768, 776, TPS_PERIOD, NoColorSpace, (ctx, w, h) => {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
@@ -245,7 +279,7 @@ function tpsMaps() {
       }
     });
   });
-  return { color, roughness, bump };
+  return { color, roughness, normal: normalFromHeight(bump, 0.0065) };
 }
 
 /* ---------- Engine metals and insulation ---------- */
@@ -283,7 +317,12 @@ function channelMaps() {
       ctx.fillRect(i * p, 0, p, h);
     }
   });
-  return { color, bump };
+  const roughness = paint(256, 64, period, NoColorSpace, (ctx, w, h) => {
+    ctx.fillStyle = grey(156);
+    ctx.fillRect(0, 0, w, h);
+    brushed(ctx, w, h, 53, 620, 0.22, "y");
+  });
+  return { color, roughness, normal: normalFromHeight(bump, 0.0016) };
 }
 
 function castMaps() {
@@ -298,7 +337,7 @@ function castMaps() {
     ctx.fillRect(0, 0, w, h);
     clouds(ctx, w, h, 63, 60, 0.5);
   });
-  return { roughness, bump };
+  return { roughness, normal: normalFromHeight(bump, 0.0011) };
 }
 
 function brushedMaps() {
@@ -313,7 +352,12 @@ function brushedMaps() {
     ctx.fillRect(0, 0, w, h);
     brushed(ctx, w, h, 73, 4200, 0.35, "x");
   });
-  return { color, roughness };
+  const grain = paint(512, 512, period, NoColorSpace, (ctx, w, h) => {
+    ctx.fillStyle = grey(128);
+    ctx.fillRect(0, 0, w, h);
+    brushed(ctx, w, h, 75, 3400, 0.32, "x");
+  });
+  return { color, roughness, normal: normalFromHeight(grain, 0.00052) };
 }
 
 function fibreMaps() {

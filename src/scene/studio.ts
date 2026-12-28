@@ -45,11 +45,11 @@ export function studioEnvironment(renderer: WebGLRenderer): WebGLRenderTarget {
         float wall = 1.0 - smoothstep(0.37, 0.83, abs(n.y - 0.11));
         float flags = strip(az, 69., .43) + strip(az, 161., .38)
                     + strip(az, 248., .46) + strip(az, 338., .34);
-        vec3 room = mix(vec3(.32, .35, .39), vec3(.79, .78, .76), smoothstep(.08, .86, -n.y));
+        vec3 room = mix(vec3(.22, .245, .28), vec3(.79, .78, .76), smoothstep(.08, .86, -n.y));
         room *= 1.0 - .98 * flags * wall;
         vec3 warm = vec3(1., .956, .89);
         vec3 cool = vec3(.81, .91, 1.);
-        room += wall * (warm * (7.2 * strip(az, 116., .39) + 3.8 * strip(az, 204., .32))
+        room += wall * (warm * (7.2 * strip(az, 116., .32) + 3.8 * strip(az, 204., .26))
                       + cool * (5.4 * strip(az, 19., .18) + 6. * strip(az, 295., .21)));
         float ceiling = smoothstep(.46, .95, n.y) * (1. - smoothstep(.04, .52, abs(n.x)));
         gl_FragColor = vec4(room + 2.8 * ceiling, 1.);

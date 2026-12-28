@@ -67,7 +67,7 @@ const CH4_PORT = lastOf(ch4InletPath());
 
 export function createCluster(m: Materials): Assembly {
   const e = engineMaterials(m);
-  const f = new Foundry(e.casing, [], [e.hotCopper, m.steel]);
+  const f = new Foundry(m.textures, [], [e.hotCopper, m.steel]);
   const openings = new Openings(f);
   const travel = new Travel();
   const root = new Group();

@@ -1,17 +1,16 @@
 import { MeshStandardMaterial, type Material } from "three";
 import type { Materials } from "../materials";
 
-/** The archive's milled copper, drawn three channels wide and without relief so it does not shimmer. */
+/** The clustered bells need a wider pitch to keep the channels stable at a distance. */
 function calmCopper(m: Materials): MeshStandardMaterial {
   const copy = m.copperChannels.clone();
-  const map = m.copperChannels.map?.clone() ?? null;
-  if (map) {
-    map.repeat.x /= 3;
-    map.anisotropy = 16;
-    map.needsUpdate = true;
+  for (const key of ["map", "normalMap", "roughnessMap"] as const) {
+    const texture = copy[key]?.clone();
+    if (!texture) continue;
+    texture.repeat.x /= 3;
+    copy[key] = texture;
   }
-  copy.map = map;
-  copy.bumpMap = null;
+  copy.normalScale.multiplyScalar(0.45);
   return copy;
 }
 
@@ -19,25 +18,26 @@ function calmCopper(m: Materials): MeshStandardMaterial {
 function create(m: Materials) {
   const metal = (color: string, roughness: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) =>
     new MeshStandardMaterial({ color, roughness, metalness: 1, ...extra });
-  const { cast } = m.textures;
+  const { cast, brushed } = m.textures;
+  const turned = { normalMap: brushed.normal, roughnessMap: brushed.roughness };
   return {
     /** Printed and hot-pressed powerhead casings: satin silver grey. */
-    casing: metal("#b3b1ac", 0.66, { roughnessMap: cast.roughness, bumpMap: cast.bump, bumpScale: 0.05 }),
+    casing: metal("#b3b1ac", 0.66, { roughnessMap: cast.roughness, normalMap: cast.normal }),
     /** Nozzle and chamber jackets, one tone warmer than the powerhead. */
-    jacket: metal("#9a958e", 0.4),
+    jacket: metal("#999596", 0.72, turned),
     /** Hot-gas wetted walls. */
-    hotWall: metal("#6e645c", 0.7),
+    hotWall: metal("#666476", 0.92, { roughnessMap: cast.roughness, normalMap: cast.normal }),
     /** Small ground and polished parts, too small for a brushed texture to land at true scale. */
     ground: metal("#bdbbb6", 0.32),
     /** Methane rotors: titanium, a shade darker than the oxygen side. */
-    titanium: metal("#aaa39a", 0.36),
+    titanium: metal("#999ead", 0.68, turned),
     /** Turbine blisks and stators. */
-    blisk: metal("#8c847b", 0.36),
+    blisk: metal("#827e88", 0.66, turned),
     /** Floor of a milled channel, where little light gets in. */
     channelFloor: metal("#8a5031", 0.62),
     hotCopper: calmCopper(m),
     /** Hot-gas side of the copper liners. */
-    linerWall: metal("#c4804f", 0.4),
+    linerWall: metal("#c4804f", 0.76, turned),
     shadowGap: new MeshStandardMaterial({ color: "#17171a", roughness: 0.9 }),
   } satisfies Record<string, Material>;
 }

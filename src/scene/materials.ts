@@ -73,16 +73,22 @@ export function createMaterials() {
     map: t.steel.color,
     roughnessMap: t.steel.roughness,
     roughness: 0.82,
-    bumpMap: t.steel.bump,
-    bumpScale: 1.2,
+    normalMap: t.steel.normal,
   });
-  const tps = new MeshStandardMaterial({
+  const skirt = steel.clone();
+  skirt.color.set("#ede7e1");
+  skirt.roughness = 0.97;
+  const tps = new MeshPhysicalMaterial({
     map: t.tps.color,
     roughnessMap: t.tps.roughness,
     roughness: 1,
     metalness: 0,
-    bumpMap: t.tps.bump,
-    bumpScale: 2.2,
+    normalMap: t.tps.normal,
+    aoMap: t.tps.roughness,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.57,
+    clearcoatRoughnessMap: t.tps.roughness,
+    clearcoatNormalMap: t.tps.normal,
   });
 
   return {
@@ -92,14 +98,14 @@ export function createMaterials() {
 
     // Vehicle
     steel,
+    skirt,
     /** Inside of tanks and bays: duller, seen at close range. */
     steelInner: metal({
       color: "#b9b7b2",
       map: t.steel.color,
       roughnessMap: t.steel.roughness,
       roughness: 1.15,
-      bumpMap: t.steel.bump,
-      bumpScale: 1,
+      normalMap: t.steel.normal,
       side: DoubleSide,
     }),
     tps,
@@ -109,13 +115,13 @@ export function createMaterials() {
     stringer: metal({ color: "#a9a7a2", roughness: 0.42 }),
 
     // Machined and cast engine metals
-    machined: metal({ color: "#d6d5d1", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.55 }),
-    titanium: metal({ color: "#9b958c", map: t.brushed.color, roughnessMap: t.brushed.roughness, roughness: 0.8 }),
-    inconel: metal({ color: "#7d7770", roughnessMap: t.cast.roughness, roughness: 0.72, bumpMap: t.cast.bump, bumpScale: 0.05 }),
-    castDark: metal({ color: "#535257", roughnessMap: t.cast.roughness, roughness: 0.9, bumpMap: t.cast.bump, bumpScale: 0.14 }),
-    copper: metal({ color: "#d08a5c", roughness: 0.34 }),
+    machined: metal({ color: "#d6d5d1", map: t.brushed.color, normalMap: t.brushed.normal, roughnessMap: t.brushed.roughness, roughness: 0.55 }),
+    titanium: metal({ color: "#9196a1", map: t.brushed.color, normalMap: t.brushed.normal, roughnessMap: t.brushed.roughness, roughness: 0.8 }),
+    inconel: metal({ color: "#7e7b80", roughnessMap: t.cast.roughness, roughness: 0.72, normalMap: t.cast.normal }),
+    castDark: metal({ color: "#535257", roughnessMap: t.cast.roughness, roughness: 0.9, normalMap: t.cast.normal }),
+    copper: metal({ color: "#d08a5c", roughness: 0.67, normalMap: t.brushed.normal, roughnessMap: t.brushed.roughness }),
     /** Copper with milled channels running along v. */
-    copperChannels: metal({ map: t.channels.color, bumpMap: t.channels.bump, bumpScale: 3, roughness: 0.42 }),
+    copperChannels: metal({ map: t.channels.color, normalMap: t.channels.normal, roughnessMap: t.channels.roughness, roughness: 0.62 }),
     bolt: metal({ color: "#8b8a87", roughness: 0.38 }),
     bearing: metal({ color: "#eceae6", roughness: 0.14 }),
     brass: metal({ color: "#b99a5b", roughness: 0.36 }),
@@ -134,7 +140,7 @@ export function createMaterials() {
     windingCopper: metal({ color: "#c4713a", roughness: 0.48 }),
 
     /** Section faces. One flat tone across the archive, so a cut always reads as a cut. */
-    cutFace: new MeshStandardMaterial({ color: new Color("#d9381e"), roughness: 0.62, metalness: 0 }),
+    cutFace: new MeshStandardMaterial({ color: new Color("#d42a14"), roughness: 0.62, metalness: 0 }),
     /** For thin or crowded sections where red would swamp the part. */
     cutFaceMetal: metal({ color: "#e4e2dd", roughness: 0.42 }),
   };

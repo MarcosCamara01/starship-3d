@@ -72,8 +72,9 @@ export class Section {
   }
 
   /** Another ring of the casing that opens together with the hull. */
-  solid(profile: readonly P2[], material: Material = this.m.steel): void {
-    this.split(profile, material, 128, this.outside, this.panel);
+  solid(profile: readonly P2[], material?: Material): void {
+    const heated = this.id === "boosterAft" || this.id === "shipAft" || this.id === "hotStage";
+    this.split(profile, material ?? (heated ? this.m.skirt : this.m.steel), 128, this.outside, this.panel);
   }
 
   /** Tank dome with its weld ring. It is sectioned by the cutaway but stays whole when exploded. */

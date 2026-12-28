@@ -9,8 +9,8 @@ import {
   Vector3,
   type Material,
   type Object3D,
-  type Texture,
 } from "three";
+import type { Textures } from "../textures";
 import { mesh, type BakedPart } from "../kit";
 
 interface Batch {
@@ -33,35 +33,50 @@ export class Foundry {
   /** Emissive strength of the hot-gas walls. */
   readonly heat = { value: 0 };
   readonly material: MeshStandardMaterial;
-  private readonly castMap: Texture | null;
 
   /**
-   * @param cast a material whose roughness map marks cast surfaces
    * @param hot materials that glow with engine power
    * @param own materials that need their own textures, and so keep their own draw call
    */
   constructor(
-    cast: MeshStandardMaterial,
+    private readonly textures: Textures,
     private readonly hot: readonly Material[] = [],
     private readonly own: readonly Material[] = [],
   ) {
-    this.castMap = cast.roughnessMap;
     this.material = this.create();
   }
 
   private create(): MeshStandardMaterial {
-    const made = new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, roughnessMap: this.castMap });
+    const { cast, brushed } = this.textures;
+    const made = new MeshStandardMaterial({
+      vertexColors: true, metalness: 1, roughness: 1,
+      roughnessMap: cast.roughness, normalMap: cast.normal,
+    });
     made.onBeforeCompile = (shader) => {
       shader.uniforms.uHeat = this.heat;
+      shader.uniforms.uTurnedNormal = { value: brushed.normal };
+      shader.uniforms.uTurnedRoughness = { value: brushed.roughness };
+      shader.uniforms.uTurnedScale = { value: brushed.normal.repeat.clone().divide(cast.normal.repeat) };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec4 aSurface;\nvarying vec4 vSurface;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = aSurface;");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec4 vSurface;\nuniform float uHeat;")
-        .replace(
-          "#include <roughnessmap_fragment>",
-          "float roughnessFactor = vSurface.x * mix(1.0, texture2D(roughnessMap, vRoughnessMapUv).g, vSurface.z);",
-        )
+        .replace("#include <common>", `#include <common>
+          varying vec4 vSurface;
+          uniform float uHeat;
+          uniform sampler2D uTurnedNormal, uTurnedRoughness;
+          uniform vec2 uTurnedScale;`)
+        .replace("#include <roughnessmap_fragment>", `
+          bool turned = vSurface.z > 0.75;
+          bool textured = vSurface.z > 0.25;
+          vec2 turnedUV = vNormalMapUv * uTurnedScale;
+          float grain = turned ? texture2D(uTurnedRoughness, turnedUV).g
+                               : texture2D(roughnessMap, vRoughnessMapUv).g;
+          float roughnessFactor = vSurface.x * (textured ? grain : 1.0);`)
+        .replace("#include <normal_fragment_maps>", `
+          vec3 relief = turned ? texture2D(uTurnedNormal, turnedUV).xyz
+                               : texture2D(normalMap, vNormalMapUv).xyz;
+          if (textured) normal = normalize(tbn * (relief * 2.0 - 1.0));`)
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;")
         .replace(
           "#include <emissivemap_fragment>",
@@ -146,13 +161,15 @@ export class Foundry {
 
   private finish(source: Material): { colour: number[]; surface: number[] } {
     if (!(source instanceof MeshStandardMaterial)) throw new Error("The foundry only takes standard materials");
-    const { color, roughness, metalness, roughnessMap } = source;
+    const { color, roughness, metalness, normalMap } = source;
+    const { cast, brushed } = this.textures;
+    const finish = normalMap === cast.normal ? 128 : normalMap === brushed.normal ? 255 : 0;
     return {
       colour: [byte(color.r), byte(color.g), byte(color.b), 255],
       surface: [
         byte(roughness),
         byte(metalness),
-        roughnessMap && roughnessMap === this.castMap ? 255 : 0,
+        finish,
         this.hot.includes(source) ? 255 : 0,
       ],
     };
