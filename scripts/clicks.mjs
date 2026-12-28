@@ -342,7 +342,7 @@ async function languages() {
     await page.close();
   };
 
-  await Promise.all([start(), change(), ...["es", "fr", "de", "it"].map(leftovers)]);
+  await Promise.all([start(), change(), ...["es", "fr", "de", "it", "pt"].map(leftovers)]);
 }
 
 /** One case per finding of the code review. */
