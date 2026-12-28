@@ -188,7 +188,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .masthead h1 { font-size: var(--h1); line-height: 0.92; }
 .masthead p { color: var(--sub); font: 400 11px/15px var(--mono); white-space: nowrap; }
 .split-line { display: inline-block; vertical-align: top; overflow: hidden; padding-top: 0.26em; margin-top: -0.26em; }
-.split-line + .split-line { margin-left: 0.22em; }
+.split-line + .split-line { margin-left: 0.16em; }
 .split-char, .split-dot { display: inline-block; }
 .split-dot { color: var(--signal); }
 .info-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; color: var(--sub); }
@@ -489,7 +489,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .masthead p { display: none; }
   .has-part .masthead h1 { font-size: clamp(20px, 5.7vw, 24px); white-space: nowrap; }
   .has-part .split-line { display: inline-block; }
-  .has-part .split-line + .split-line { margin-left: 0.22em; }
+  .has-part .split-line + .split-line { margin-left: 0.16em; }
   .header .icon-button { width: 36px; }
   .info-button { width: 28px; height: 28px; margin: 0; }
   .info-button .icon { width: 16px; height: 16px; }

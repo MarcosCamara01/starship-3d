@@ -1,6 +1,6 @@
 # starship-3d — Repository Workflow & Agent Rules
 
-This repository hosts **Starship Block 2 3D Interactive Cutaway** (`https://starship.marcoscamara.com`).
+This repository hosts **Starship V3 3D Interactive Cutaway** (`https://starship.marcoscamara.com`).
 
 ## Mandatory Skills
 

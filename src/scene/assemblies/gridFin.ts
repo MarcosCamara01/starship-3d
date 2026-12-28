@@ -1,7 +1,7 @@
 import { Group, Vector3 } from "three";
 import { RADIUS } from "../../dimensions";
 import type { Assembly } from "../../types";
-import { GRID_FIN, gridFinLattice } from "../gridFin";
+import { catchPoint, FIN_INSET, GRID_FIN, gridFinLattice } from "../gridFin";
 import { baked, boltCircle, mesh, polar, revolve, ring, stage, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
@@ -18,8 +18,14 @@ import { arc, bolts, circle, plate, portedShell, prism, sectioned, type XZ } fro
 const degrees = (d: number) => (d * Math.PI) / 180;
 const WEDGE: Wedge = { center: degrees(-32.5), width: degrees(100) };
 
-const PORT = 0.556;
-const SHAFT = { radius: GRID_FIN.shaftRadius, bore: 0.12, spline: 0.236, end: -0.95 } as const;
+/**
+ * The drive is drawn around a 27 cm shaft and scaled whole to the fin, so its gears and bearings keep
+ * their fits. Everything outside `machine` is in metres.
+ */
+const DRAWN_SHAFT = 0.27;
+const SCALE = GRID_FIN.shaftRadius / DRAWN_SHAFT;
+const PORT = 0.556 * SCALE;
+const SHAFT = { radius: DRAWN_SHAFT, bore: 0.12, spline: 0.236, end: -0.95 } as const;
 const FRONT: BearingSpec = { inner: SHAFT.radius + 0.001, outer: 0.375, y0: -0.27, y1: -0.17, balls: 22 };
 const REAR: BearingSpec = { ...FRONT, y0: -0.68, y1: -0.58 };
 
@@ -47,21 +53,36 @@ function caseOutline(grow: number): XZ[] {
   ];
 }
 
+const FRAME_Y = 0.98;
+
+/** The same tangent outline, wide enough for the housing flange at one end and the servo at the other. */
+function shroudOutline(grow: number): XZ[] {
+  const big = 0.545 + grow;
+  const small = 0.275 + grow;
+  const lean = Math.acos((big - small) / CENTRES);
+  const p = polar(PINION_AT, CENTRES);
+  return [
+    ...arc(big, PINION_AT - Math.PI, PINION_AT - lean, 40),
+    ...arc(small, PINION_AT - lean, PINION_AT + lean, 18, p.x, p.z),
+    ...arc(big, PINION_AT + lean, PINION_AT + Math.PI, 40),
+  ];
+}
+
 function buildHull(m: Finishes): Group {
   const g = new Group();
-  const halfWidth = 0.98;
-  const halfHeight = 0.98;
+  const halfWidth = 1.2;
+  const halfHeight = 1.8;
   g.add(sectioned(portedShell({ radius: RADIUS, thickness: 0.014, hole: PORT + 0.001, halfWidth, halfHeight }), m.skin, m.cutFace));
   const inside = RADIUS - 0.0145;
   const span = halfWidth / RADIUS;
   const curve = (r: number) => arc(r, Math.PI / 2 - span, Math.PI / 2 + span, 24, -RADIUS, 0);
-  for (const y of [-0.74, 0.74]) {
+  for (const y of [-FRAME_Y, FRAME_Y]) {
     g.add(mesh(plate(curve(inside), 0.13, y - 0.005, y + 0.005), m.sheet));
     g.add(mesh(plate(curve(inside - 0.1305), 0.008, y - 0.03, y + 0.03), m.sheet));
   }
-  for (const z of [-0.8, 0.8]) {
+  for (const z of [-0.96, 0.96]) {
     const hat: XZ[] = [[-0.05, 0], [-0.026, 0], [-0.016, -0.045], [0.016, -0.045], [0.026, 0], [0.05, 0]];
-    for (const [y0, y1] of [[-halfHeight, -0.747], [-0.733, 0.733], [0.747, halfHeight]] as const) {
+    for (const [y0, y1] of [[-halfHeight, -FRAME_Y - 0.007], [-FRAME_Y + 0.007, FRAME_Y - 0.007], [FRAME_Y + 0.007, halfHeight]] as const) {
       const s = sectioned(plate(hat, 0.004, y0, y1), m.sheet, m.cutFace);
       s.rotation.y = Math.PI / 2 - z / RADIUS;
       s.position.set(Math.cos(z / RADIUS) * inside - RADIUS, 0, Math.sin(z / RADIUS) * inside);
@@ -72,23 +93,23 @@ function buildHull(m: Finishes): Group {
   const port = new Group();
   port.rotation.z = -Math.PI / 2;
   port.add(
-    mesh(revolve([[0.305, -0.07], [PORT, -0.07], [PORT, 0.02], [PORT - 0.03, 0.034], [0.33, 0.034], [0.305, 0.02]]), m.forged),
-    boltCircle(24, 0.45, 0.014, 0.034, m.bolt),
+    mesh(revolve([[0.362, -0.082], [PORT, -0.082], [PORT, 0.024], [PORT - 0.035, 0.04], [0.391, 0.04], [0.362, 0.024]]), m.forged),
+    boltCircle(24, 0.533, 0.017, 0.04, m.bolt),
   );
-  return g.add(port);
+  return g.add(port, catchPoint(m));
 }
 
 function buildShaft(m: Finishes): Group {
   const g = new Group();
   const { radius: r, bore, spline, end } = SHAFT;
-  const top = GRID_FIN.hubX - 0.002;
+  const top = (GRID_FIN.hubX - FIN_INSET - 0.002) / SCALE;
   const profile: P2[] = [
     [bore, end],
     [spline - 0.008, end],
     [spline, end + 0.008],
     [spline, -0.755],
     [r, -0.735],
-    [r, 0.5],
+    [r, top - 0.085],
     [r + 0.03, top - 0.055],
     [0.36, top - 0.045],
     [0.36, top],
@@ -175,6 +196,7 @@ export function createGridFin(shared: Materials): Assembly {
   const root = new Group();
   const machine = new Group();
   machine.rotation.z = -Math.PI / 2;
+  machine.scale.setScalar(SCALE);
   root.add(baked(buildHull(m)), machine);
 
   const weldment = shared.inconel.clone();
@@ -263,20 +285,41 @@ export function createGridFin(shared: Materials): Assembly {
   const servo = new Servo(m);
   servo.root.rotation.x = Math.PI;
   servo.root.position.copy(pivot);
-  machine.add(shaft, bull, front.group, rear.group, housing.group, gearCase, rearCover, retainer, servo.root);
+
+  // Sealed can round the gears and the servo. On the vehicle it stands in liquid methane.
+  const can = { top: -0.125, bottom: -1.5 } as const;
+  const shell = shroudOutline(0);
+  const canKept = new Group();
+  const canOff = new Group();
+  const side = (path: XZ[]) => sectioned(plate(path, 0.014, can.bottom + 0.0005, can.top), m.sheet, m.cutFace);
+  canKept.add(side(shell.slice(0, open.from + 1)), side(shell.slice(open.to)));
+  canOff.add(side(shell.slice(open.from, open.to + 1)));
+  canOff.add(mesh(prism(shell.slice(0, -1), can.bottom - 0.016, can.bottom, { bevel: 0.003 }), m.sheet));
+  for (const y of [-0.42, -0.98, can.bottom + 0.06]) {
+    const band = shroudOutline(0.012);
+    const hoop = (path: XZ[]) => mesh(plate(path, 0.012, y - 0.02, y + 0.02), m.forged);
+    canKept.add(hoop(band.slice(0, open.from + 1)), hoop(band.slice(open.to)));
+    canOff.add(hoop(band.slice(open.from, open.to + 1)));
+  }
+  const shroud = baked(canKept);
+  const shroudOff = new Removable(canOff, polar(PINION_AT, 0.4));
+  shroud.add(shroudOff.group);
+  machine.add(shaft, bull, front.group, rear.group, housing.group, gearCase, rearCover, retainer, servo.root, shroud);
 
   const callouts = new Callouts()
-    .add("Waffle Lattice", fin, [3.4, GRID_FIN.depth / 2, -0.75])
-    .add("Knife-Edge Webs", fin, [2.4, GRID_FIN.depth * 0.45, 0.6])
-    .add("Fin Hub", fin, [0.68, 0.2, 0.2])
-    .add("Booster Hull Patch", root, [-0.02, 0.9, -0.5])
-    .add("Fin Shaft", shaft, [-0.27, 0.25, 0.02], { exploded: [-0.2, -0.2, 0.18] })
+    .add("Waffle Lattice", fin, [4.1, GRID_FIN.depth / 2, -0.9])
+    .add("Knife-Edge Webs", fin, [2.9, GRID_FIN.depth * 0.45, 0.7])
+    .add("Fin Hub", fin, [0.77, 0.24, 0.24])
+    .add("Booster Hull Patch", root, [-0.02, 1.1, -0.6])
+    .add("Integrated Catch Point", root, [0.7, -0.74, 0.2])
+    .add("Internal Fin Drive", shroud, [0.545, -1.1, 0])
+    .add("Fin Shaft", shaft, [-0.2, -0.42, 0.18], { exploded: [-0.2, -0.2, 0.18], closed: null })
     .add("Main Bearing", front.group, [-0.2, -0.2, 0.25], { exploded: [-0.25, -0.2, 0.25], closed: null })
-    .add("Bearing Housing", housing.group, [0.1, -0.4, 0.41], { exploded: [-0.2, -0.4, 0.38] })
+    .add("Bearing Housing", housing.group, [0.1, -0.4, 0.41], { exploded: [-0.2, -0.4, 0.38], closed: null })
     .add("Bull Gear", bull, [0.2, -0.9, 0.36], { closed: null })
     .add("Drive Pinion", servo.pinion, [0, 0.8, -0.08], { closed: null })
     .add("Planetary Stage", servo.planets, [0, 1.09, -0.1], { closed: null })
-    .add("Servo Motor", servo.motor.group, [-0.1, 1.3, -0.14], { exploded: [-0.1, 1.3, -0.17] });
+    .add("Servo Motor", servo.motor.group, [-0.1, 1.3, -0.14], { exploded: [-0.1, 1.3, -0.17], closed: null });
 
   const reach = BULL.teeth / PINION.teeth;
   return {
@@ -296,11 +339,12 @@ export function createGridFin(shared: Materials): Assembly {
       housing.open(cut);
       rimOff.open(cut);
       rearPlate.open(cut);
+      shroudOff.open(cut);
       const pinion = PINION_AT + Math.PI - Math.PI / PINION.teeth + (PINION_AT - gridFins) * reach;
       // The servo faces the other way, so its own angle runs backwards.
       servo.update(-pinion, cut, apart);
 
-      fin.position.x = 1.4 * apart;
+      fin.position.x = 1.4 * apart - FIN_INSET;
       shaft.position.y = 1.2 * apart;
       front.group.position.y = -0.1 * apart;
       housing.group.position.y = -0.42 * apart;
@@ -309,6 +353,8 @@ export function createGridFin(shared: Materials): Assembly {
       bull.position.y = -1.04 * apart;
       rearCover.position.y = -1.22 * apart;
       retainer.position.y = -1.4 * apart;
+      // World down, clear of the train it covers.
+      shroud.position.set(1.7 * apart, -0.6 * apart, 0);
       callouts.update(cut, explode);
     },
   };

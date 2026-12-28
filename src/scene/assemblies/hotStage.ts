@@ -8,24 +8,30 @@ import { finishes, type Finishes } from "../mechanisms/finishes";
 import { Fader, Section, type SectionBuilder, type Wedge } from "../mechanisms/section";
 import { bolts, prism, type XZ } from "../mechanisms/solids";
 
-/** y = 0 is the booster joint and y = 1.8 the staging plane. */
-const HEIGHT = 1.8;
+/** y = 0 is the weld to the methane tank of the booster and y = 2.3 the staging plane. */
+const HEIGHT = 2.3;
 const LIFT = 1.5;
 const degrees = (d: number) => (d * Math.PI) / 180;
 
-const BAYS = 30;
+const BAYS = 20;
 const BAY = TAU / BAYS;
-/** Eight whole truss bays, so the section never slices a strut. */
-const WEDGE: Wedge = { center: degrees(38), width: BAY * 8 };
+/** Five whole truss bays, so the section never slices a strut. */
+const WEDGE: Wedge = { center: degrees(36), width: BAY * 5 };
 const EDGE = WEDGE.center - WEDGE.width / 2;
 const SLIDE = 2.2;
 
-const TRUSS_RADIUS = 4.345;
-const DOME = { radius: 4.12, y: 0.13, height: 1.16, skin: 0.03 } as const;
+const TRUSS_RADIUS = 4.36;
+const FOOT_RADIUS = 4.46;
+/** Lower edge of the ring under the ship. */
+const CROWN = 1.99;
+/** Top of the methane tank. The steel plates over it are the only thing between it and the ship engines. */
+const DOME = { radius: 4.2, y: 0.08, height: 1.74, skin: 0.03 } as const;
 const SHIELD_GAP = 0.055;
 
 const LATCHES = 15;
-const LATCH_PIVOT = { r: 4.165, y: 1.705 } as const;
+/** Half a pitch in, so no clamp stands on a section plane. */
+const LATCH_START = EDGE + TAU / LATCHES / 2;
+const LATCH_PIVOT = { r: 4.165, y: HEIGHT - 0.095 } as const;
 const LATCH_SWING = degrees(62);
 /** Lay a contour drawn as [radius, y] against a radial plane, `width` thick and centred on azimuth 0. */
 const radialPlate = (contour: readonly P2[], width: number) =>
@@ -33,37 +39,36 @@ const radialPlate = (contour: readonly P2[], width: number) =>
     new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)).scale(new Vector3(1, -1, 1)),
   );
 
+/** Top of the tank wall with the crown forging welded to it. There is no joint to unbolt. */
 function buildLower(b: SectionBuilder, m: Finishes): void {
   const R = RADIUS;
-  b.solid([[4.22, 0], [R, 0], [R, 0.1], [R - 0.025, 0.1], [R - 0.025, 0.035], [4.22, 0.035]], m.steel, m.cutFace, 192);
-  b.around(BAYS * 5, EDGE + BAY / 10, () => bolts([new Vector3(0, 0.035, 4.44)], new Vector3(0, 1, 0), 0.02, m.bolt));
+  b.solid(ring(R - 0.014, R, -0.62, -0.012), m.skin, m.cutFace, 192);
+  b.solid([[4.3, 0], [R, 0], [R, 0.1], [4.42, 0.1], [4.42, 0.035], [4.3, 0.035]], m.forged, m.cutFace, 192);
+  // Weld bead.
+  b.solid([[R - 0.02, -0.014], [R, -0.02], [R + 0.009, -0.006], [R, 0.008], [R - 0.02, 0.002]], m.machined, m.cutFaceMetal, 192);
+  b.around(BAYS * 3, EDGE + BAY / 6, () => mesh(prism([[-0.02, R + 0.001], [0.02, R + 0.001], [0.02, R + 0.045], [-0.02, R + 0.045]], -0.6, -0.04, { bevel: 0.004 }), m.sheet));
+  // Forged pads that spread each truss foot into the wall.
+  b.around(BAYS, EDGE + BAY / 2, () => mesh(prism([[-0.17, R + 0.001], [0.17, R + 0.001], [0.17, R + 0.055], [-0.17, R + 0.055]], -0.6, 0.09, { bevel: 0.01 }), m.forged));
 }
 
 function buildTruss(b: SectionBuilder, m: Finishes): void {
-  b.solid(ring(4.285, 4.405, 0.037, 0.12), m.forged, m.cutFace, 192);
-  b.solid(ring(4.285, 4.405, 1.41, 1.488), m.forged, m.cutFace, 192);
+  b.solid(ring(4.3, 4.415, 0.037, 0.12), m.forged, m.cutFace, 192);
+  b.solid(ring(4.285, 4.405, CROWN - 0.08, CROWN - 0.002), m.forged, m.cutFace, 192);
+  // Two bold tubes rise from every foot and lean to the heads half a bay away.
   b.around(BAYS, EDGE + BAY / 2, () => {
     const g = new Group();
-    const foot = polar(0, TRUSS_RADIUS, 0.1);
     for (const side of [-1, 1]) {
-      const top = polar((side * BAY) / 2 - side * 0.012, TRUSS_RADIUS, 1.42);
-      g.add(rod(foot.clone().setX(side * 0.05), top, 0.044, m.sheet, 20));
+      const foot = polar(side * 0.024, FOOT_RADIUS, 0.2);
+      const top = polar((side * BAY) / 2 - side * 0.045, TRUSS_RADIUS, CROWN - 0.12);
+      g.add(rod(foot, top, 0.09, m.sheet, 24));
+      const cap = mesh(revolve(ring(0, 0.115, CROWN - 0.16, CROWN - 0.079), { segments: 28 }), m.forged, [top.x, 0, top.z]);
+      g.add(cap);
+      g.add(mesh(prism([[side * 0.235 - 0.022, 4.36], [side * 0.235 + 0.022, 4.36], [side * 0.235 + 0.022, 4.55], [side * 0.235 - 0.022, 4.55]], 0.102, 0.52, { bevel: 0.006 }), m.castDark));
     }
-    const gusset: XZ[] = [[-0.16, 0.11], [0.16, 0.11], [0.12, 0.27], [-0.12, 0.27]];
-    const flat = (points: XZ[], x: number) => {
-      const plate = mesh(prism(points.map(([px, py]): XZ => [px, -py]), -0.009, 0.009), m.forged, [x, 0, TRUSS_RADIUS]);
-      plate.rotation.x = Math.PI / 2;
-      return plate;
-    };
-    g.add(flat(gusset, 0));
-    for (const side of [-1, 1]) {
-      const lug = new Group();
-      const ear: XZ[] = [[0, 1.42], [-0.15, 1.42], [-0.12, 1.28], [0, 1.28]];
-      lug.add(flat(side === -1 ? ear.map(([x, y]): XZ => [-x, y]) : ear, 0));
-      lug.rotation.y = (side * BAY) / 2;
-      g.add(lug);
-    }
-    return g;
+    g.add(mesh(prism([[-0.257, 4.425], [0.257, 4.425], [0.257, 4.55], [-0.257, 4.55]], 0.102, 0.17, { bevel: 0.006 }), m.castDark));
+    const pin = mesh(revolve(ring(0, 0.035, -0.29, 0.29), { segments: 20 }), m.bearing, [0, 0.3, 4.47]);
+    pin.rotation.z = Math.PI / 2;
+    return g.add(pin);
   });
 }
 
@@ -72,9 +77,8 @@ const shellProfile = (offset: number, thickness: number) =>
 
 function buildDome(b: SectionBuilder, m: Finishes): void {
   b.solid(shellProfile(0, DOME.skin), m.sheet, m.cutFace, 160);
-  b.solid([[4.0, 0.04], [4.215, 0.04], [4.215, 0.075], [4.13, 0.075], [4.13, 0.146], [4.0, 0.146]], m.forged, m.cutFace, 160);
-  b.around(BAYS * 2, EDGE + BAY / 4, () => bolts([new Vector3(0, 0.075, 4.175)], new Vector3(0, 1, 0), 0.016, m.bolt));
-  // Radial ribs under the skin.
+  b.solid([[4.08, 0.037], [4.292, 0.037], [4.292, 0.075], [4.212, 0.075], [4.212, 0.1], [4.08, 0.1]], m.forged, m.cutFace, 160);
+    // Radial ribs under the skin.
   const under = domeContour(DOME.radius - DOME.skin - 0.002, DOME.y + 0.02, DOME.height - DOME.skin - 0.002, 28).slice(3, -4);
   const sweep = 0.006;
   b.around(15, EDGE + BAY, () => mesh(revolve(wall(under, 0.11), { start: -sweep / 2, sweep, segments: 200 }), m.forged));
@@ -132,21 +136,21 @@ function buildShield(b: SectionBuilder, m: Finishes): void {
 function buildUpper(b: SectionBuilder, m: Finishes): void {
   const R = RADIUS;
   b.solid(
-    [[4.25, 1.49], [R, 1.49], [R, HEIGHT], [4.235, HEIGHT], [4.235, 1.772], [R - 0.025, 1.772], [R - 0.025, 1.518], [4.25, 1.518]],
+    [[4.25, CROWN], [R, CROWN], [R, HEIGHT], [4.235, HEIGHT], [4.235, HEIGHT - 0.028], [R - 0.025, HEIGHT - 0.028], [R - 0.025, CROWN + 0.028], [4.25, CROWN + 0.028]],
     m.steel,
     m.cutFace,
     192,
   );
-  b.around(BAYS * 4, EDGE + BAY / 8, () => bolts([new Vector3(0, 1.518, 4.3)], new Vector3(0, 1, 0), 0.016, m.bolt));
+  b.around(BAYS * 6, EDGE + BAY / 12, () => bolts([new Vector3(0, CROWN + 0.028, 4.3)], new Vector3(0, 1, 0), 0.016, m.bolt));
   // Web stiffeners between the flanges.
-  b.around(BAYS * 2, EDGE + BAY / 4, () =>
-    mesh(radialPlate([[4.26, 1.519], [4.474, 1.519], [4.474, 1.771], [4.245, 1.771], [4.245, 1.74], [4.36, 1.66], [4.36, 1.62]], 0.012), m.forged),
+  b.around(BAYS * 3, EDGE + BAY / 6, () =>
+    mesh(radialPlate([[4.26, CROWN + 0.029], [4.474, CROWN + 0.029], [4.474, HEIGHT - 0.029], [4.245, HEIGHT - 0.029], [4.245, HEIGHT - 0.06], [4.36, HEIGHT - 0.14], [4.36, CROWN + 0.13]], 0.012), m.forged),
   );
   // Latch clevises hang from the inner edge.
-  b.around(LATCHES, EDGE + BAY, () => {
+  b.around(LATCHES, LATCH_START, () => {
     const g = new Group();
     for (const x of [-0.052, 0.052]) {
-      const ear = mesh(radialPlate([[4.12, 1.665], [4.165, 1.65], [4.234, 1.6], [4.234, 1.77], [4.165, 1.75], [4.12, 1.735]], 0.016), m.forged);
+      const ear = mesh(radialPlate(([[4.12, -0.135], [4.165, -0.15], [4.234, -0.2], [4.234, -0.03], [4.165, -0.05], [4.12, -0.065]] as const).map(([r, dy]): P2 => [r, HEIGHT + dy]), 0.016), m.forged);
       ear.position.x = x;
       g.add(ear);
     }
@@ -158,12 +162,13 @@ function buildUpper(b: SectionBuilder, m: Finishes): void {
 
 function buildShip(b: SectionBuilder, m: Finishes): void {
   const R = RADIUS;
-  const top = 2.36;
+  const top = HEIGHT + 0.56;
   const y = HEIGHT + 0.002;
+  const rib = HEIGHT + 0.4;
   b.solid([[4.235, y], [R, y], [R, top], [R - 0.022, top], [R - 0.022, y + 0.03], [4.235, y + 0.03]], m.steel, m.cutFace, 192);
-  b.solid([[4.34, 2.2], [R - 0.0225, 2.2], [R - 0.0225, 2.212], [4.352, 2.212], [4.352, 2.26], [4.34, 2.26]], m.sheet, m.cutFace, 160);
-  b.around(BAYS * 2, EDGE + BAY / 4, () =>
-    mesh(radialPlate([[4.29, y + 0.031], [R - 0.023, y + 0.031], [R - 0.023, 2.199], [4.45, 2.199]], 0.012), m.forged),
+  b.solid([[4.34, rib], [R - 0.0225, rib], [R - 0.0225, rib + 0.012], [4.352, rib + 0.012], [4.352, rib + 0.06], [4.34, rib + 0.06]], m.sheet, m.cutFace, 160);
+  b.around(BAYS * 3, EDGE + BAY / 6, () =>
+    mesh(radialPlate([[4.29, y + 0.031], [R - 0.023, y + 0.031], [R - 0.023, rib - 0.001], [4.45, rib - 0.001]], 0.012), m.forged),
   );
   // Windward tiles stop short of the joint.
   const skin = (from: number, to: number) =>
@@ -210,7 +215,7 @@ class Latches {
 
   constructor(m: Finishes) {
     const parts = bake(buildLatch(m));
-    const azimuths = Array.from({ length: LATCHES }, (_, i) => EDGE + BAY + (i / LATCHES) * TAU);
+    const azimuths = Array.from({ length: LATCHES }, (_, i) => LATCH_START + (i / LATCHES) * TAU);
     const removed = azimuths.filter((a) => a < EDGE + WEDGE.width);
     const kept = azimuths.filter((a) => a >= EDGE + WEDGE.width);
     this.sets = [
@@ -257,14 +262,14 @@ export function createHotStage(shared: Materials): Assembly {
 
   const spot = (phi: number, r: number, y: number): [number, number, number] => polar(degrees(phi), r, y).toArray();
   const callouts = new Callouts()
-    .add("Ship Aft Interface", ship.group, spot(-20, RADIUS + 0.05, 2.2))
-    .add("Release Clamp", crown, spot(98, 4.2, 1.86), { closed: spot(146, 4.2, 1.86) })
-    .add("Upper Ring", crown, spot(-20, RADIUS, 1.65))
-    .add("Truss Strut", truss.group, spot(-25, TRUSS_RADIUS, 0.76))
-    .add("Vent Opening", truss.group, spot(-16, TRUSS_RADIUS, 1.05))
-    .add("Shield Plate", shield.group, spot(200, 2.4, 1.22))
-    .add("Pressure Dome", dome.group, spot(86, 3.0, 0.98), { exploded: spot(60, 3.9, 0.6), closed: null })
-    .add("Booster Flange", lower.group, spot(-16, RADIUS, 0.06));
+    .add("Ship Aft Interface", ship.group, spot(-20, RADIUS + 0.05, 2.7))
+    .add("Release Clamp", crown, spot(99, 4.2, 2.36), { closed: spot(147, 4.2, 2.36) })
+    .add("Upper Ring", crown, spot(-20, RADIUS, 2.14))
+    .add("Truss Strut", truss.group, spot(-31.5, 4.5, 1.05))
+    .add("Vent Opening", truss.group, spot(-18, TRUSS_RADIUS, 1.45))
+    .add("Shield Plate", shield.group, spot(200, 2.4, 1.65))
+    .add("Pressure Dome", dome.group, spot(90, 3.0, 1.3), { exploded: spot(60, 3.9, 0.75), closed: null })
+    .add("Welded Booster Crown", lower.group, spot(-9, RADIUS, -0.2));
 
   return {
     root,
@@ -277,10 +282,10 @@ export function createHotStage(shared: Materials): Assembly {
       for (const s of sections) s.open(cut);
       latches.update(Math.max(apart, stage(stageSep, STAGING.ignition, STAGING.release)), cut);
       truss.group.position.y = 1.15 * apart;
-      dome.group.position.y = 3.35 * apart;
-      shield.group.position.y = 4.7 * apart;
-      crown.position.y = 5.6 * apart;
-      ship.group.position.y = 7.1 * apart + lift;
+      dome.group.position.y = 3.6 * apart;
+      shield.group.position.y = 5.5 * apart;
+      crown.position.y = 6.8 * apart;
+      ship.group.position.y = 8.5 * apart + lift;
       callouts.update(cut, explode);
     },
   };

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { LANGUAGES, LOCALES, type Locale } from "../i18n";
 import { PARTS } from "../partsCatalog";
 import { useArchive } from "../store";
@@ -7,7 +7,7 @@ import { resolveView } from "../viewSpec";
 import { enginesInView, useOccluder, usePhone, useText } from "./hooks";
 import { Readouts } from "./telemetry";
 
-const TITLE = ["Starship", "Block 2"];
+const TITLE = ["Starship", "V3"];
 
 /**
  * The title set letter by letter: each letter rises out of its line mask 35ms after the one
@@ -18,18 +18,21 @@ function SplitTitle() {
   return (
     <h1 aria-label={TITLE.join(" ")}>
       {TITLE.map((line, lineIndex) => (
-        <span key={line} className="split-line" aria-hidden="true">
-          {[...line].map((char, charIndex) => (
-            <span key={charIndex} className="split-char" style={{ "--i": index++ } as CSSProperties}>
-              {char === " " ? "\u00a0" : char}
-            </span>
-          ))}
-          {lineIndex === TITLE.length - 1 && (
-            <span className="split-dot" style={{ "--i": index } as CSSProperties}>
-              .
-            </span>
-          )}
-        </span>
+        <Fragment key={line}>
+          {lineIndex > 0 && " "}
+          <span className="split-line" aria-hidden="true">
+            {[...line].map((char, charIndex) => (
+              <span key={charIndex} className="split-char" style={{ "--i": index++ } as CSSProperties}>
+                {char}
+              </span>
+            ))}
+            {lineIndex === TITLE.length - 1 && (
+              <span className="split-dot" style={{ "--i": index } as CSSProperties}>
+                .
+              </span>
+            )}
+          </span>
+        </Fragment>
       ))}
     </h1>
   );
@@ -107,7 +110,7 @@ export function Header() {
           <SplitTitle />
           <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
         </div>
-        <p>Ship + Super Heavy · 123 m</p>
+        <p>Ship + Super Heavy · 124.4 m</p>
       </div>
 
       <div className={`card strip${showStrip ? " is-shown" : ""}`} aria-hidden={!showStrip} {...strip}>

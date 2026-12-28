@@ -382,11 +382,11 @@ async function review() {
   });
   const heldGap = await gap();
   const venting = await exhaust();
-  check("the joined stack vents with 3 + 6 active plumes", venting[33] === 3 && venting[3] === 6 && venting[36] > 0);
+  check("the joined stack vents with 3 + 6 active plumes", venting[33] === 3 && venting[3] === 6 && venting[20] > 0);
   check("six ship engines light before release", (await label()) === "Thrust ×9" && (await frame()).stageSep <= 0.1);
   await set({ bench: { stageSep: 1 } });
   await page.waitForFunction(() => window.__archive.viewer.simulation.frame.stageSep > 0.995);
-  check("vents stop flowing after separation", !(await exhaust())[36]);
+  check("vents stop flowing after separation", !(await exhaust())[20]);
   check("ship rises 16 m while the center three keep burning", Math.abs((await gap()) - heldGap - 16) < 0.1 && (await label()) === "Thrust ×9");
 
   await set({ tab: "interior" });

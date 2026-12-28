@@ -38,9 +38,9 @@ interface CameraGoal {
 
 /** Interior viewpoints, vehicle space. */
 const INSIDE: Record<InteriorView, { eye: Vector3; target: Vector3; fov: number }> = {
-  payload: { eye: new Vector3(2.4, 108.6, -10), target: new Vector3(0, 106.2, 0), fov: 52 },
-  tanks: { eye: new Vector3(1.6, 88.2, -9.5), target: new Vector3(0, 85.6, 0), fov: 58 },
-  engines: { eye: new Vector3(3.4, 69.2, -9), target: new Vector3(0, 73.6, 0), fov: 52 },
+  payload: { eye: new Vector3(2.4, 110.6, -10), target: new Vector3(0, 108.4, 0), fov: 52 },
+  tanks: { eye: new Vector3(1.6, 89.8, -9.5), target: new Vector3(0, 87.2, 0), fov: 58 },
+  engines: { eye: new Vector3(3.4, 70.4, -9), target: new Vector3(0, 74.6, 0), fov: 52 },
 };
 
 /** Metres of exhaust kept in frame below the nozzles while the engines run. */
@@ -126,10 +126,10 @@ export class Viewer {
     this.floor = new StudioFloor(small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
     this.cabinLights = [
-      [0, 109.5, -2.5],
-      [0, 100, -1],
-      [0, 88.5, -1.5],
-      [2.6, 73, -3],
+      [0, 111.3, -2.5],
+      [0, 102, -1],
+      [0, 90, -1.5],
+      [2.6, 74, -3],
     ].map(([x = 0, y = 0, z = 0]) => {
       const light = new PointLight("#fff1dc", 0, 26, 1.6);
       light.position.set(x, y, z);

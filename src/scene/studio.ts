@@ -98,7 +98,7 @@ function contactBlob(): CanvasTexture {
   return t;
 }
 
-/** Key light, fill and the floor. Rescaled to whatever is on stage, from a 0.6 m tile to a 123 m stack. */
+/** Key light, fill and the floor. Rescaled to whatever is on stage, from a 0.6 m tile to a 124 m stack. */
 export class StudioFloor {
   readonly group = new Group();
   readonly key = new DirectionalLight("#fff6ea", 2.1);

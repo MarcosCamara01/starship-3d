@@ -169,16 +169,23 @@ export class Section {
     }
   }
 
-  /** Swirl-breaking vanes around a tank outlet, from radius `r`. */
-  vanes(r: number, bottom: number, height: number, reach: number): void {
-    const outline: P2[] = [[r, bottom], [r + reach, bottom], [r + reach * 0.55, bottom + height], [r, bottom + height]];
+  /**
+   * Swirl-breaking vanes standing on the aft dome of rim `floor`, from radius `from` to `to`. `upper` runs
+   * back from the outer edge to the pipe. The hoop ties their tops together at its second point.
+   */
+  vanes(floor: number, from: number, to: number, upper: readonly [P2, P2, ...P2[]]): void {
+    const foot = Array.from({ length: 9 }, (_, i): P2 => {
+      const r = from + ((to - from) * i) / 8;
+      return [r, domePoint(floor, -1, 0, r, -0.02).y];
+    });
+    const outline: P2[] = [...foot, ...upper];
     for (let i = 0; i < 12; i++) {
       const phi = ((i + 0.5) / 12) * TAU;
       const plate = loft([-0.012, 0.012].map((x) => ({ polygon: outline, map: (a: number, b: number) => new Vector3(x, b, a) })));
       this.inside.add(mesh(plate.rotateY(phi), this.m.machined));
     }
-    const hoop = r + reach * 0.55;
-    this.inside.add(mesh(revolve(ring(hoop - 0.05, hoop + 0.01, bottom + height, bottom + height + 0.05), { segments: 64 }), this.m.stringer));
+    const [hoop, top] = upper[1];
+    this.inside.add(mesh(revolve(ring(hoop - 0.05, hoop + 0.01, top, top + 0.05), { segments: 64 }), this.m.stringer));
   }
 
   /** Upright line inside the section, with brackets back to the hull. */

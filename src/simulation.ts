@@ -5,11 +5,16 @@ export const SPOOL_UP_SECONDS = 2.3;
 export const SPOOL_DOWN_SECONDS = 1.6;
 export const SLOW_MOTION = 0.1;
 
-/** Flight-like full-throttle values. Pump speeds are not published by SpaceX; these are estimates. */
+/**
+ * Full-throttle values of V3 in flight. SpaceX gives 8,240 tf for the 33 booster engines and 275 tf for a
+ * vacuum Raptor. A sea-level engine gains ambient pressure times exit area in vacuum, about 13.7 tf.
+ * Pump speeds are not published; these are estimates.
+ */
 export const RATED = {
   chamberBar: 350,
-  thrustTf: 280,
-  vacuumThrustTf: 306,
+  thrustTf: 8240 / 33,
+  seaLevelVacuumThrustTf: 263.4,
+  vacuumThrustTf: 274.6,
   loxPumpRpm: 19_000,
   ch4PumpRpm: 34_000,
 } as const;
