@@ -174,6 +174,132 @@ function steelMaps() {
   return { color, roughness, bump };
 }
 
+/* ---------- Corrugated cladding of the booster chines: one ring course high ---------- */
+
+const CHINE_RIBS = 10;
+const CHINE_PERIOD = [1.2, RING_HEIGHT] as const;
+/** Share of a course taken by the flat, stitch-welded joint between two panels. */
+const CHINE_SEAM = 0.045;
+
+function chineMaps() {
+  const inSeam = (t: number) => t < CHINE_SEAM / 2 || t > 1 - CHINE_SEAM / 2;
+  const color = paint(512, 1024, CHINE_PERIOD, SRGBColorSpace, (ctx, w, h) => {
+    ctx.fillStyle = "#c6c5c2";
+    ctx.fillRect(0, 0, w, h);
+    const rib = h / CHINE_RIBS;
+    for (let i = 0; i < CHINE_RIBS; i++) {
+      const g = ctx.createLinearGradient(0, i * rib, 0, (i + 1) * rib);
+      g.addColorStop(0, "rgba(52,50,48,0.24)");
+      g.addColorStop(0.16, "rgba(52,50,48,0)");
+      g.addColorStop(0.84, "rgba(52,50,48,0)");
+      g.addColorStop(1, "rgba(52,50,48,0.24)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, i * rib, w, rib);
+    }
+    const seam = (h * CHINE_SEAM) / 2;
+    for (const y of [0, h]) {
+      ctx.fillStyle = "#d2d1ce";
+      ctx.fillRect(0, y - seam, w, seam * 2);
+      ctx.fillStyle = "rgba(60,58,56,0.5)";
+      for (let x = 0; x < w; x += w / 24) ctx.fillRect(x, y - 5, w / 60, 10);
+    }
+    clouds(ctx, w, h, 91, 5, 0.06);
+    brushed(ctx, w, h, 93, 700, 0.05, "x");
+  });
+  // A normal map keeps the ribs at any distance: far away it averages out instead of sparkling.
+  const normal = paint(8, 1024, CHINE_PERIOD, NoColorSpace, (ctx, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const t = (y + 0.5) / h;
+      const slope = inSeam(t) ? 0 : 0.24 * Math.sin(t * CHINE_RIBS * Math.PI * 2);
+      const l = Math.hypot(1, slope);
+      const channel = (v: number) => Math.round((v / l) * 127.5 + 127.5);
+      ctx.fillStyle = `rgb(128,${channel(slope)},${channel(1)})`;
+      ctx.fillRect(0, y, w, 1);
+    }
+  });
+  return { color, normal };
+}
+
+/* ---------- Blast dome over the methane tank, drawn in plan ---------- */
+
+/** Side of the square the dome plan covers. The dome is laid flat onto it, axis in the middle. */
+export const DOME_PLAN = 9.2;
+
+function blastDomeMaps() {
+  const petals = 6;
+  const color = paint(2048, 2048, [DOME_PLAN, DOME_PLAN], SRGBColorSpace, (ctx, w, h) => {
+    const m = w / DOME_PLAN;
+    ctx.fillStyle = "#b4b2ae";
+    ctx.fillRect(0, 0, w, h);
+    clouds(ctx, w, h, 95, 7, 0.14);
+    ctx.translate(w / 2, h / 2);
+    const turn = (Math.PI * 2) / petals;
+    /** Outline of one doubler: a drop with its point towards the crown. */
+    const drop = (grow: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, (1.02 - grow) * m);
+      ctx.bezierCurveTo((0.5 + grow) * m, 1.5 * m, (1.12 + grow) * m, 2.1 * m, (1.04 + grow) * m, 2.7 * m);
+      ctx.bezierCurveTo((0.9 + grow) * m, (3.3 + grow) * m, (-0.9 - grow) * m, (3.3 + grow) * m, (-1.04 - grow) * m, 2.7 * m);
+      ctx.bezierCurveTo((-1.12 - grow) * m, 2.1 * m, (-0.5 - grow) * m, 1.5 * m, 0, (1.02 - grow) * m);
+      ctx.closePath();
+    };
+    const slot = (x: number, y: number, angle: number) => {
+      ctx.save();
+      ctx.translate(x * m, y * m);
+      ctx.rotate(angle);
+      ctx.fillRect(-0.034 * m, -0.013 * m, 0.068 * m, 0.026 * m);
+      ctx.restore();
+    };
+    for (let i = 0; i < petals; i++) {
+      ctx.save();
+      ctx.rotate(i * turn);
+      // Gore weld between two doublers, then the spot welds along it.
+      ctx.save();
+      ctx.rotate(turn / 2);
+      ctx.fillStyle = "rgba(92,84,74,0.55)";
+      ctx.fillRect(-0.012 * m, 0.95 * m, 0.024 * m, 3.4 * m);
+      ctx.fillStyle = "rgba(74,60,48,0.8)";
+      for (let r = 1.15; r < 3.7; r += 0.13) for (const x of [-0.12, 0.12]) slot(x, r, Math.PI / 2);
+      ctx.restore();
+      drop(0);
+      ctx.fillStyle = "rgba(206,204,199,0.5)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(92,82,70,0.7)";
+      ctx.lineWidth = 0.018 * m;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(90,74,60,0.62)";
+      ctx.lineWidth = 0.05 * m;
+      ctx.setLineDash([0.028 * m, 0.062 * m]);
+      drop(-0.07);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drop(-0.15);
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = "rgba(74,60,48,0.8)";
+      for (let r = 1.25; r < 3.15; r += 0.15) for (let k = -9; k <= 9; k++) slot(k * 0.125, r, 0);
+      ctx.restore();
+      ctx.restore();
+    }
+    ctx.fillStyle = "rgba(74,60,48,0.8)";
+    for (const r of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+      const count = Math.round((Math.PI * 2 * r) / 0.12);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        slot(Math.sin(a) * r, Math.cos(a) * r, Math.PI / 2 - a);
+      }
+    }
+    ctx.strokeStyle = "rgba(92,82,70,0.65)";
+    ctx.lineWidth = 0.02 * m;
+    for (const r of [0.92, 3.62]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * m, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  });
+  return { color };
+}
+
 /* ---------- Hexagonal heat-shield tiles ---------- */
 
 /** Flat-to-flat pitch of a flight tile. */
@@ -214,12 +340,12 @@ function tpsMaps() {
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
       const t = toneOf(i);
-      const v = 30 + t * 15 + (t > 0.95 ? 20 : 0);
+      const v = 36 + t * 18 + (t > 0.95 ? 14 : 0);
       ctx.fillStyle = `rgb(${v},${v},${v + 1.5})`;
       hexPath(ctx, x, y, side * 0.955);
       ctx.fill();
-      ctx.strokeStyle = grey(110, 0.16);
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = grey(150, 0.3);
+      ctx.lineWidth = 2;
       hexPath(ctx, x, y, side * 0.93);
       ctx.stroke();
     });
@@ -229,7 +355,7 @@ function tpsMaps() {
     ctx.fillStyle = grey(250);
     ctx.fillRect(0, 0, w, h);
     hexGrid(w, h, (x, y, side, i) => {
-      ctx.fillStyle = grey(158 + toneOf(i) * 50);
+      ctx.fillStyle = grey(148 + toneOf(i) * 41);
       hexPath(ctx, x, y, side * 0.95);
       ctx.fill();
     });
@@ -284,6 +410,28 @@ function channelMaps() {
     }
   });
   return { color, bump };
+}
+
+/** Brazed tubes of the vacuum bell extension, running from throat to exit. */
+function bellRibMaps() {
+  const period = [0.36, 1] as const;
+  const TUBES = 12;
+  const random = rng(97);
+  const tones = Array.from({ length: TUBES }, () => random());
+  const color = paint(512, 16, period, SRGBColorSpace, (ctx, w, h) => {
+    const p = w / TUBES;
+    tones.forEach((tone, i) => {
+      const v = 214 + tone * 34;
+      const g = ctx.createLinearGradient(i * p, 0, (i + 1) * p, 0);
+      g.addColorStop(0, grey(v * 0.62));
+      g.addColorStop(0.3, grey(v));
+      g.addColorStop(0.7, grey(v));
+      g.addColorStop(1, grey(v * 0.62));
+      ctx.fillStyle = g;
+      ctx.fillRect(i * p, 0, p + 1, h);
+    });
+  });
+  return { color };
 }
 
 function castMaps() {
@@ -341,6 +489,9 @@ function fibreMaps() {
 export function createTextures() {
   return {
     steel: steelMaps(),
+    chine: chineMaps(),
+    blastDome: blastDomeMaps(),
+    bellRibs: bellRibMaps(),
     tps: tpsMaps(),
     channels: channelMaps(),
     cast: castMaps(),
