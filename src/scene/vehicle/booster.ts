@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferGeometry, Group, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Material } from "three";
-import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN } from "../../dimensions";
+import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN, VEHICLE_WEDGE } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
 import { boltCircle, domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
 import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
@@ -184,20 +184,40 @@ function aft(m: Materials): Section {
   for (const { phi, top: crest } of CHINES) chine(s, phi, crest);
   s.raceway(RACEWAY, CHINE.foot, top);
   s.cover(CONDUIT.phi, CONDUIT.line);
-  // Thermal apron under the number: a trapezoid of coated plate with its upper corners rounded off.
+  // Thermal apron under the number: a trapezoid of coated plate with its upper corners rounded off,
+  // split at the cutaway wedge edge so the leeward corner travels with the removable panel.
   const [low, high] = [CHINE.foot, top - 0.06];
   const round = 0.22;
-  const rows = [0, 0.4, 0.8, 1.2, ...Array.from({ length: 7 }, (_, i) => high - low - round * (1 - Math.sin((i / 6) * (Math.PI / 2))))];
-  const apron = rows.map((up) => {
+  const apronW = (up: number) => {
     const corner = Math.max(0, up - (high - low - round));
-    const w = 2.22 - 0.38 * up - (round - Math.sqrt(round ** 2 - corner ** 2));
-    const across = Array.from({ length: 13 }, (_, i) => -w + (w * i) / 6);
-    return {
-      polygon: [...across.map((a): P2 => [a, 0.014]), ...across.map((a): P2 => [-a, -0.01])],
-      map: onHull(NUMBER.phi, RADIUS, low + up),
-    };
-  });
-  s.at(NUMBER.phi, loft(apron), m.charcoal, "outside");
+    return 2.22 - 0.38 * up - (round - Math.sqrt(Math.max(0, round ** 2 - corner ** 2)));
+  };
+  const apronSplit = (VEHICLE_WEDGE.center + VEHICLE_WEDGE.width / 2 - NUMBER.phi) * RADIUS;
+  let [crossLo, crossHi] = [0, high - low];
+  for (let i = 0; i < 24; i++) {
+    const mid = (crossLo + crossHi) / 2;
+    if (apronW(mid) > -apronSplit) crossLo = mid;
+    else crossHi = mid;
+  }
+  const upCross = (crossLo + crossHi) / 2;
+  const baseRows = [0, 0.4, 0.8, 1.2, ...Array.from({ length: 7 }, (_, i) => high - low - round * (1 - Math.sin((i / 6) * (Math.PI / 2))))];
+  const apronSlice = (ys: number[], from: number, to: number, steps: number) =>
+    ys.map((up) => {
+      const w = apronW(up);
+      const lo = Math.max(-w, from);
+      const hi = Math.min(w, to);
+      const across = Array.from({ length: steps + 1 }, (_, i) => lo + ((hi - lo) * i) / steps);
+      return {
+        polygon: [...across.map((a): P2 => [a, 0.014]), ...[...across].reverse().map((a): P2 => [a, -0.01])],
+        map: onHull(NUMBER.phi, RADIUS, low + up),
+      };
+    });
+  const bodyRows = [...baseRows, upCross].sort((a, b) => a - b).filter((y, i, arr) => i === 0 || y - arr[i - 1]! > 1e-4);
+  s.at(NUMBER.phi, loft(apronSlice(bodyRows, apronSplit, Infinity, 12)), m.charcoal, "outside");
+  const panelRows = [...baseRows.filter((y) => y < upCross - 0.01), Math.max(0.01, upCross - 0.005)];
+  if (panelRows.length >= 2) {
+    s.at(VEHICLE_WEDGE.center, loft(apronSlice(panelRows, -Infinity, apronSplit, 4)), m.charcoal, "outside");
+  }
   s.frames(bottom + 0.3, 3.1, 0.035, 0.61);
   s.frames(3.9, top - 0.2, 0.15, 0.915);
 
@@ -286,9 +306,21 @@ function lox(m: Materials): Section {
     const phi = degrees(deg);
     const horn = new Group();
     horn.rotation.y = phi;
-    const tube = revolve([[0.13, 0], [0.19, 0], [0.19, 0.78], [0.16, 0.8], [0.13, 0.78]], { segments: 28 });
-    horn.add(mesh(tube.rotateX(Math.PI - 0.3), m.machined, [0, top - 1.95, RADIUS + 0.02]));
-    horn.add(mesh(revolve(ring(0, 0.132, 0.1, 0.12), { segments: 24 }).rotateX(Math.PI - 0.3), m.castDark, [0, top - 1.95, RADIUS + 0.02]));
+    // Welded hull collar and downward curved vent elbow seated flush into the skin.
+    const collar = revolve(ring(0.145, 0.23, -0.02, 0.045), { segments: 28 }).rotateX(Math.PI / 2);
+    horn.add(mesh(collar, m.machined, [0, top - 1.92, RADIUS]));
+    const elbow = [
+      new Vector3(0, top - 1.92, RADIUS - 0.015),
+      new Vector3(0, top - 1.95, RADIUS + 0.12),
+      new Vector3(0, top - 2.2, RADIUS + 0.23),
+      new Vector3(0, top - 2.66, RADIUS + 0.33),
+    ];
+    horn.add(pipe(elbow, 0.165, m.machined, 20, 24));
+    const mouthTilt = Math.PI - Math.atan2(0.1, 0.46);
+    const lip = revolve([[0.13, 0], [0.172, 0], [0.172, 0.07], [0.15, 0.085], [0.13, 0.07]], { segments: 28 }).rotateX(mouthTilt);
+    horn.add(mesh(lip, m.machined, [0, top - 2.66, RADIUS + 0.33]));
+    const bore = revolve(ring(0, 0.132, 0.01, 0.03), { segments: 24 }).rotateX(mouthTilt);
+    horn.add(mesh(bore, m.castDark, [0, top - 2.66, RADIUS + 0.33]));
     s.at(phi, horn, m.machined, "outside");
   }
 
