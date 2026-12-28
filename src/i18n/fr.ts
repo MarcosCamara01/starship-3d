@@ -314,14 +314,15 @@ export const fr: Messages = {
       summary: "Magasin qui éjecte des satellites plats, un à un, par une fente de la coque.",
       body: [
         "Les satellites sont empilés à plat dans un magasin vertical. Le mécanisme amène chacun d’eux à hauteur de la fente et l’éjecte latéralement. La pile avance ensuite d’une position et le cycle recommence.",
-        "Huit simulateurs Starlink ont été largués ainsi lors du vol 10, en août 2025. Les premiers vrais satellites Starlink V3 ont suivi lors du vol 13, en juillet 2026. Le Ship 43 en a emporté 24 lors du vol 16, en décembre 2026, et le magasin de ce modèle en contient autant.",
+        "Huit simulateurs Starlink ont été largués ainsi lors du vol 10, en août 2025. Les premiers vrais satellites Starlink V3 ont suivi lors du vol 13, en juillet 2026. Le Ship 43 en a emporté 24 lors du vol 16, en décembre 2026, autant que le vaisseau de ce modèle. La vue isolée montre une section fonctionnelle du magasin, à huit niveaux.",
       ],
       specs: [
         ["Charge utile", "Starlink V3"],
         ["Largage", "Un à un, latéral"],
         ["Premiers simulateurs", "Vol 10, août 2025"],
         ["Premiers vrais satellites", "Vol 13, juillet 2026"],
-        ["Magasin de ce modèle", "24, comme au vol 16"],
+        ["Magasin du vaisseau", "24, comme au vol 16"],
+        ["Vue isolée", "Section de 8 niveaux"],
       ],
     },
     fwdFlaps: {
@@ -359,7 +360,7 @@ export const fr: Messages = {
       summary: "Moteurs électriques et réducteur qui font tourner un volet contre les charges de la rentrée atmosphérique.",
       body: [
         "Des moteurs électriques alimentés par batteries font tourner le volet au moyen d’un réducteur à fort rapport. Le réducteur échange de la vitesse contre le couple nécessaire pour tenir une grande surface face à un écoulement hypersonique. Sur la V3, un seul actionneur à trois moteurs entraîne chaque volet arrière.",
-        "SpaceX n’a pas publié l’agencement interne. Cette vue montre un moteur et son train d’engrenages, une reconstitution plausible qui explique le principe.",
+        "SpaceX n’a pas publié l’agencement interne. Cette vue montre deux moteurs avec leurs trains d’engrenages, une reconstitution plausible qui explique le principe.",
       ],
       specs: [
         ["Source d’énergie", "Batteries embarquées"],

@@ -321,14 +321,15 @@ export const en = {
       summary: "Rack that ejects flat satellites one at a time through a slot in the hull.",
       body: [
         "Satellites are stacked flat in a vertical rack. The mechanism brings each one level with the slot and pushes it out sideways. The stack then moves by one position and the cycle repeats.",
-        "Flight 10 released eight Starlink simulators this way in August 2025. The first real Starlink V3 satellites followed on Flight 13 in July 2026. Ship 43 carried 24 of them on Flight 16 in December 2026, and the rack here holds the same number.",
+        "Flight 10 released eight Starlink simulators this way in August 2025. The first real Starlink V3 satellites followed on Flight 13 in July 2026. Ship 43 carried 24 of them on Flight 16 in December 2026, and so does the ship in this model. The isolated view shows a working section of the rack with eight levels.",
       ],
       specs: [
         ["Payload", "Starlink V3"],
         ["Release", "One at a time, lateral"],
         ["First simulators", "Flight 10, August 2025"],
         ["First real satellites", "Flight 13, July 2026"],
-        ["Rack in this model", "24, as on Flight 16"],
+        ["Rack in the ship", "24, as on Flight 16"],
+        ["Isolated view", "Section with 8 levels"],
       ],
     },
     fwdFlaps: {
@@ -366,7 +367,7 @@ export const en = {
       summary: "Electric motors and a reduction gear that turn a flap against re-entry loads.",
       body: [
         "Battery-powered motors turn the flap through a high-ratio gearbox. The gearbox trades motor speed for the torque needed to hold a large surface against hypersonic flow. On V3 a single actuator with three motors moves each aft flap.",
-        "SpaceX has not published the internal layout. This view shows one motor and its gear train, a plausible reconstruction that explains the principle.",
+        "SpaceX has not published the internal layout. This view shows two motors with their gear trains, a plausible reconstruction that explains the principle.",
       ],
       specs: [
         ["Power source", "Onboard batteries"],

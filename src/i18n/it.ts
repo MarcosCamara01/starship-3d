@@ -312,14 +312,15 @@ export const it: Messages = {
       summary: "Rastrelliera che espelle satelliti piatti, uno alla volta, da una fessura dello scafo.",
       body: [
         "I satelliti sono impilati in orizzontale in una rastrelliera verticale. Il meccanismo porta ciascuno all’altezza della fessura e lo spinge fuori di lato. Poi la pila avanza di una posizione e il ciclo si ripete.",
-        "Il volo 10 ha rilasciato così otto simulatori Starlink nell’agosto 2025. I primi veri satelliti Starlink V3 sono arrivati con il volo 13, nel luglio 2026. La Ship 43 ne ha portati 24 nel volo 16, nel dicembre 2026, e la rastrelliera di questo modello ne contiene altrettanti.",
+        "Il volo 10 ha rilasciato così otto simulatori Starlink nell’agosto 2025. I primi veri satelliti Starlink V3 sono arrivati con il volo 13, nel luglio 2026. La Ship 43 ne ha portati 24 nel volo 16, nel dicembre 2026, quanti ne porta la nave di questo modello. La vista isolata mostra una sezione funzionante della rastrelliera, con otto livelli.",
       ],
       specs: [
         ["Carico utile", "Starlink V3"],
         ["Rilascio", "Uno alla volta, laterale"],
         ["Primi simulatori", "Volo 10, agosto 2025"],
         ["Primi satelliti veri", "Volo 13, luglio 2026"],
-        ["Rastrelliera del modello", "24, come nel volo 16"],
+        ["Rastrelliera della nave", "24, come nel volo 16"],
+        ["Vista isolata", "Sezione di 8 livelli"],
       ],
     },
     fwdFlaps: {
@@ -357,7 +358,7 @@ export const it: Messages = {
       summary: "Motori elettrici e un riduttore che muovono il flap contro i carichi del rientro.",
       body: [
         "Motori alimentati a batteria muovono il flap attraverso un riduttore ad alto rapporto. Il riduttore converte la velocità del motore nella coppia necessaria a reggere una grande superficie contro il flusso ipersonico. Sulla V3 un solo attuatore con tre motori muove ogni flap posteriore.",
-        "SpaceX non ha pubblicato la disposizione interna. Questa vista mostra un motore e il suo treno di ingranaggi, una ricostruzione plausibile che spiega il principio.",
+        "SpaceX non ha pubblicato la disposizione interna. Questa vista mostra due motori con i loro treni di ingranaggi, una ricostruzione plausibile che spiega il principio.",
       ],
       specs: [
         ["Alimentazione", "Batterie di bordo"],

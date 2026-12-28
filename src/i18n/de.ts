@@ -313,14 +313,15 @@ export const de: Messages = {
       summary: "Magazin, das flache Satelliten einzeln durch einen Schlitz im Rumpf auswirft.",
       body: [
         "Die Satelliten liegen flach übereinander in einem senkrechten Magazin. Der Mechanismus bringt jeden auf die Höhe des Schlitzes und schiebt ihn seitlich hinaus. Dann rückt der Stapel um eine Position weiter, und der Zyklus beginnt von vorn.",
-        "Flug 10 setzte auf diese Weise im August 2025 acht Starlink-Simulatoren aus. Die ersten echten Starlink-V3-Satelliten folgten bei Flug 13 im Juli 2026. Bei Flug 16 im Dezember 2026 trug Ship 43 davon 24 Stück, und das Magazin in diesem Modell fasst ebenso viele.",
+        "Flug 10 setzte auf diese Weise im August 2025 acht Starlink-Simulatoren aus. Die ersten echten Starlink-V3-Satelliten folgten bei Flug 13 im Juli 2026. Bei Flug 16 im Dezember 2026 trug Ship 43 davon 24 Stück, ebenso viele wie das Schiff in diesem Modell. Die Ansicht „Ausgebaut“ zeigt einen funktionsfähigen Abschnitt des Magazins mit acht Ebenen.",
       ],
       specs: [
         ["Nutzlast", "Starlink V3"],
         ["Auswurf", "Einzeln, seitlich"],
         ["Erste Simulatoren", "Flug 10, August 2025"],
         ["Erste echte Satelliten", "Flug 13, Juli 2026"],
-        ["Magazin in diesem Modell", "24, wie bei Flug 16"],
+        ["Magazin im Schiff", "24, wie bei Flug 16"],
+        ["Ansicht „Ausgebaut“", "Abschnitt mit 8 Ebenen"],
       ],
     },
     fwdFlaps: {
@@ -358,7 +359,7 @@ export const de: Messages = {
       summary: "Elektromotoren und ein Untersetzungsgetriebe drehen eine Klappe gegen die Lasten des Wiedereintritts.",
       body: [
         "Batteriegespeiste Motoren drehen die Klappe über ein hoch untersetztes Getriebe. Das Getriebe wandelt Motordrehzahl in das Drehmoment um, das eine große Fläche gegen die Hyperschallströmung hält. Bei der V3 bewegt ein einziger Aktuator mit drei Motoren jede hintere Klappe.",
-        "SpaceX hat den inneren Aufbau nicht veröffentlicht. Diese Ansicht zeigt einen Motor und seinen Getriebestrang, eine plausible Rekonstruktion, die das Prinzip erklärt.",
+        "SpaceX hat den inneren Aufbau nicht veröffentlicht. Diese Ansicht zeigt zwei Motoren mit ihren Getriebesträngen, eine plausible Rekonstruktion, die das Prinzip erklärt.",
       ],
       specs: [
         ["Energiequelle", "Bordbatterien"],

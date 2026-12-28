@@ -255,7 +255,7 @@ export const es: Messages = {
     "Vent Opening": "Abertura de ventilación",
     "Shield Plate": "Placa de protección",
     "Pressure Dome": "Domo de presión",
-    "Welded Booster Crown": "Corona soldada del Booster",
+    "Welded Booster Crown": "Corona soldada del propulsor",
     "Payload Bay Hull": "Casco de la bodega",
     "Dispenser Slot": "Ranura del dispensador",
     "Starlink V3 Stack": "Pila de Starlink V3",
@@ -312,14 +312,15 @@ export const es: Messages = {
       summary: "Bastidor que expulsa satélites planos, uno a uno, por una ranura del casco.",
       body: [
         "Los satélites se apilan en horizontal en un bastidor vertical. El mecanismo lleva cada uno a la altura de la ranura y lo expulsa por el lateral. Después la pila avanza una posición y el ciclo se repite.",
-        "El vuelo 10 liberó así ocho simuladores de Starlink en agosto de 2025. Los primeros satélites Starlink V3 reales llegaron con el vuelo 13, en julio de 2026. La Ship 43 llevó 24 en el vuelo 16, en diciembre de 2026, y el bastidor de este modelo tiene los mismos.",
+        "El vuelo 10 liberó así ocho simuladores de Starlink en agosto de 2025. Los primeros satélites Starlink V3 reales llegaron con el vuelo 13, en julio de 2026. La Ship 43 llevó 24 en el vuelo 16, en diciembre de 2026, los mismos que la nave de este modelo. La vista aislada muestra una sección operativa del bastidor con ocho niveles.",
       ],
       specs: [
         ["Carga útil", "Starlink V3"],
         ["Liberación", "Uno a uno, lateral"],
         ["Primeros simuladores", "Vuelo 10, agosto de 2025"],
         ["Primeros satélites reales", "Vuelo 13, julio de 2026"],
-        ["Bastidor de este modelo", "24, como en el vuelo 16"],
+        ["Bastidor de la nave", "24, como en el vuelo 16"],
+        ["Vista aislada", "Sección de 8 niveles"],
       ],
     },
     fwdFlaps: {
@@ -357,7 +358,7 @@ export const es: Messages = {
       summary: "Motores eléctricos y una reductora que giran el flap contra las cargas de la reentrada.",
       body: [
         "Unos motores alimentados por baterías giran el flap a través de una reductora de gran relación. La reductora convierte la velocidad del motor en el par necesario para sostener una superficie grande frente al flujo hipersónico. En la V3, un solo accionador con tres motores mueve cada flap trasero.",
-        "SpaceX no ha publicado la disposición interna. Esta vista muestra un motor y su tren de engranajes, una reconstrucción verosímil que explica el principio.",
+        "SpaceX no ha publicado la disposición interna. Esta vista muestra dos motores con sus trenes de engranajes, una reconstrucción verosímil que explica el principio.",
       ],
       specs: [
         ["Fuente de energía", "Baterías de a bordo"],
