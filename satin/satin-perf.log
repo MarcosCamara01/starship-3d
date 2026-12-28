@@ -1,0 +1,8 @@
+ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)
+stack idle orbit         median 6.2 ms  p95 11.2 ms  calls 144  tris 712k (shadow pass included)
+booster firing           median 6.0 ms  p95 9.3 ms  calls 112  tris 1001k (shadow pass included)
+exploded stack           median 8.0 ms  p95 12.8 ms  calls 460  tris 2189k (shadow pass included)
+raptor cutaway firing    median 3.2 ms  p95 3.8 ms  calls 93  tris 921k (shadow pass included)
+raptor exploded firing   median 3.9 ms  p95 4.8 ms  calls 126  tris 1174k (shadow pass included)
+cluster firing sweep     median 8.3 ms  p95 9.0 ms  calls 48  tris 3066k (shadow pass included)
+pez                      median 3.7 ms  p95 5.8 ms  calls 121  tris 606k (shadow pass included)

@@ -1,0 +1,8 @@
+ready ms false 545.4000000953674
+false stack { fps: '60.0', draws: 91, power: 0, calls: 144 }
+false raptor3 { fps: '60.0', draws: 91, power: 1, calls: 93 }
+false cluster { fps: '60.0', draws: 91, power: 1, calls: 48 }
+ready ms true 489.7000000476837
+true stack { fps: '60.0', draws: 91, power: 0, calls: 144 }
+true raptor3 { fps: '60.0', draws: 91, power: 1, calls: 93 }
+true cluster { fps: '60.0', draws: 91, power: 1, calls: 48 }
