@@ -177,6 +177,14 @@ async function panels(lang = "en") {
             if (width < 36 || height < 40) hits.push(`tool only ${width} x ${height}`);
           }
 
+          // Boxes and texts can both be fine while a wrapped row collapses, so probe what a finger reaches.
+          for (const el of document.querySelectorAll(":is(.masthead, .tools, .camera, .bar, .tabs, .sheet-head) :is(a, button)")) {
+            if (!seen(el)) continue;
+            const { left, top, width, height } = el.getBoundingClientRect();
+            const reach = [-17, 17].every((dy) => el.contains(document.elementFromPoint(left + width / 2, top + height / 2 + dy)));
+            if (!reach) hits.push(`"${el.getAttribute("aria-label") ?? el.innerText}" is under 34 px tall to a finger`);
+          }
+
           const { free } = window.__archive.viewer;
           if (free.bottom - free.top < 100) hits.push(`only ${Math.round(free.bottom - free.top)} px for the model`);
           return [...hits, ...(document.documentElement.scrollWidth > innerWidth ? ["overflow"] : [])];
