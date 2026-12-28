@@ -1,6 +1,5 @@
 import {
   BackSide,
-  ShaderMaterial,
   CanvasTexture,
   DirectionalLight,
   Group,
@@ -10,6 +9,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Scene,
+  ShaderMaterial,
   ShadowMaterial,
   SphereGeometry,
   SRGBColorSpace,
@@ -18,10 +18,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
-/**
- * A photographer's cyclorama as an image-based light: warm white surround, tall strip softboxes for long
- * highlights on cylinders, and black flags so polished steel has something dark to reflect.
- */
+/** Bake the softboxes and flags into a linear HDR environment once per viewer. */
 export function studioEnvironment(renderer: WebGLRenderer): WebGLRenderTarget {
   const room = new Scene();
   const dome = new Mesh(new SphereGeometry(20, 32, 16), new ShaderMaterial({
@@ -83,7 +80,7 @@ function contactBlob(): CanvasTexture {
   return t;
 }
 
-/** Key light, fill and the floor. Rescaled to whatever is on stage, from a 0.6 m tile to a 124 m stack. */
+/** Fit the shadows and floor spill to subjects ranging from a tile to the full stack. */
 export class StudioFloor {
   readonly group = new Group();
   readonly key = new DirectionalLight("#fff6ed", 1.85);
