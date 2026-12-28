@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Quaternion, ShapeUtils, Vector2, Vector3 } from "three";
 import { shipOuterRadius } from "../../dimensions";
-import { baked, mesh, polar, revolve, ring, type P2 } from "../kit";
+import { mesh, polar, revolve, ring, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { degrees, type Section } from "./section";
 import { loft, onHull } from "./shapes";
@@ -164,7 +164,7 @@ export class Flap {
     for (let y = 0.5; y < length - 0.3; y += 0.78) {
       plate.add(mesh(revolve(ring(0.1, BARREL, y, y + 0.22), { segments: 32 }), m.castDark));
     }
-    this.pivot.add(baked(plate));
+    this.pivot.add(m.alloys.cast(plate));
   }
 
   update(angle: number): void {

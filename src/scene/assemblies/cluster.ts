@@ -67,7 +67,7 @@ const CH4_PORT = lastOf(ch4InletPath());
 
 export function createCluster(m: Materials): Assembly {
   const e = engineMaterials(m);
-  const f = new Foundry(e.casing, [], [e.hotCopper, m.steel]);
+  const f = new Foundry(e.casing.roughnessMap, [], [e.hotCopper, m.steel]);
   const openings = new Openings(f);
   const travel = new Travel();
   const root = new Group();
@@ -78,9 +78,7 @@ export function createCluster(m: Materials): Assembly {
 
   /* ---------- Engines ---------- */
 
-  const exterior = new Group();
-  for (const { geometry, material } of raptorExterior("seaLevel", "mid", m)) exterior.add(mesh(geometry, material));
-  const full = f.parts(exterior);
+  const full = f.parts(raptorExterior("seaLevel", "mid", m));
   // Engines outside the selected ring turn to plaster: present, but out of the discussion.
   const plaster = new MeshStandardMaterial({ color: "#dedbd4", roughness: 0.8, metalness: 0 });
   const ghost = full.map(({ geometry }) => ({ geometry, material: plaster }));

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { CH4_SPEED_RATIO } from "../simulation";
-import { useArchive } from "../store";
+import type { PoseTarget } from "../simulation";
+import { useArchive, type ArchiveState } from "../store";
 import { resolveView } from "../viewSpec";
 import { SliderTrack } from "./controls";
 import { enginesInView, useFormats, useFrame, useText, useViewer } from "./hooks";
@@ -23,9 +24,21 @@ export function Readouts({ live }: { live: boolean }) {
   const lox = useRef<HTMLSpanElement>(null);
   const ch4 = useRef<HTMLSpanElement>(null);
 
-  useFrame(() => {
+  const seen = useRef<{ state?: ArchiveState; pose?: PoseTarget; readings: readonly unknown[] }>({ readings: [] });
+
+  useFrame(({ power, stageSep }) => {
     if (!live) return;
-    const burning = viewer.simulation.burning(resolveView(useArchive.getState()).pose);
+    const last = seen.current;
+    const state = useArchive.getState();
+    if (state !== last.state || !last.pose) {
+      last.state = state;
+      last.pose = resolveView(state).pose;
+    }
+    // Everything the readouts say follows from these. At rest none of them moves.
+    const readings = [last.pose, power, viewer.simulation.frame.spool, stageSep, count, thrust, ui];
+    if (readings.every((value, i) => value === last.readings[i])) return;
+    last.readings = readings;
+    const burning = viewer.simulation.burning(last.pose);
     setShip(burning.ship);
     setCenterOnly(burning.centerOnly);
     const t = viewer.simulation.telemetry();
@@ -60,7 +73,7 @@ export function HandTurn({ live }: { live: boolean }) {
   const format = useFormats();
   const viewer = useViewer();
   const input = useRef<HTMLInputElement>(null);
-  const track = useRef<HTMLSpanElement>(null);
+  const fill = useRef<HTMLSpanElement>(null);
   const output = useRef<HTMLOutputElement>(null);
   const shown = useRef(-1);
   const held = useRef(false);
@@ -74,7 +87,7 @@ export function HandTurn({ live }: { live: boolean }) {
 
   const show = (degrees: number) => {
     shown.current = degrees;
-    track.current?.style.setProperty("--length", String(degrees / 360));
+    if (fill.current) fill.current.style.transform = `scaleX(${degrees / 360})`;
     write(output.current, format.degrees(degrees));
   };
 
@@ -90,7 +103,7 @@ export function HandTurn({ live }: { live: boolean }) {
   return (
     <label className="slider slider-stacked">
       <span className="slider-label">{ui.handTurn}</span>
-      <SliderTrack ref={track}>
+      <SliderTrack fill={fill}>
         <input
           ref={input}
           type="range"

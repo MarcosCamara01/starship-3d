@@ -4,10 +4,13 @@ import {
   MathUtils,
   Mesh,
   NeutralToneMapping,
+  OrthographicCamera,
   PCFShadowMap,
   PerspectiveCamera,
   PointLight,
+  Quaternion,
   Scene,
+  Sphere,
   Spherical,
   Vector3,
   WebGLRenderer,
@@ -17,16 +20,37 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { messagesFor } from "../i18n";
 import { Simulation } from "../simulation";
 import { useArchive, type ArchiveState } from "../store";
-import type { Assembly, AssemblyId, InteriorView, SimFrame } from "../types";
+import { SECTION_IDS, type Assembly, type AssemblyId, type InteriorView, type SimFrame } from "../types";
 import { resolveView, type CameraSpec, type ViewSpec } from "../viewSpec";
-import { createFullStack } from "./fullStack";
+import { createFullStack, type FullStack } from "./fullStack";
 import { ASSEMBLIES } from "./isolatedAssemblies";
 import { HotspotLayer, LabelLayer, type Rect } from "./labels";
 import { createMaterials } from "./materials";
 import { StudioFloor, studioEnvironment } from "./studio";
+import { Warmup } from "./warmup";
 
 const FOV = 26;
 const CHASE = 5.5;
+/** Camera travel that nobody can see, in pixels. */
+const UNSEEN = 0.04;
+/** What is left of a camera flight when it lands, as a share of the distance. About half a pixel. */
+const SETTLED = 3e-4;
+/** The page counts as resting this long after the last change, ms. */
+const REST = 250;
+/** Longest wait for a model that is still being prepared before it is shown anyway, ms. */
+const PATIENCE = 2500;
+
+/** What moves a silhouette. Only these are worth a new shadow map. */
+const SHAPE = ["explode", "cut", "stageSep", "flaps", "gridFins", "gimbalX", "gimbalZ", "deploy", "engineGroup"] as const;
+/** What changes the picture and leaves every silhouette in place. */
+const GLOW = ["power", "shaftAngle", "thermal", "shipPlume", "boosterPlume", "cutback"] as const;
+
+const differs = (a: SimFrame, b: SimFrame, keys: readonly (keyof SimFrame)[]) => keys.some((key) => a[key] !== b[key]);
+
+/** Most visited first. */
+const WARMUP: readonly (AssemblyId | "vehicle")[] = [
+  "vehicle", "raptor3", "cluster", "flapDrive", "rvac", "turbopump", "pez", "hotStage", "gridFin", "tps",
+];
 
 interface CameraGoal {
   target: Vector3;
@@ -80,7 +104,8 @@ export class Viewer {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 2000);
   private readonly controls: OrbitControls;
-  private readonly materials = createMaterials();
+  private readonly small = Math.min(innerWidth, innerHeight) < 600;
+  private readonly materials = createMaterials(this.small);
   private readonly vehicle = createFullStack(this.materials);
   private readonly assemblies = new Map<AssemblyId, Assembly>();
   private readonly floor: StudioFloor;
@@ -106,12 +131,24 @@ export class Viewer {
   /** Timestamp of the previous animation frame. Never mixed with performance.now(), which can run ahead of it. */
   private last: number | null = null;
   private raf = 0;
-  private poseSignature = "";
-  private cameraSignature = "";
   private layoutDirty = true;
+  /** The next frame must be drawn, whatever the clock and the camera say. */
+  private dirty = true;
+  private shadowDirty = true;
+  /** Labels are still on their way to their places. */
+  private easing = false;
+  private readonly drawn: SimFrame;
+  private readonly shadowed: SimFrame;
+  private readonly seen = { position: new Vector3(), quaternion: new Quaternion(), fov: 0, x: 0, y: 0 };
+  private lens: readonly number[] = [];
+  /** When the picture or the state last changed. */
+  private activeAt = 0;
+  private pressed = false;
+  private readonly warmup: Warmup<AssemblyId | "vehicle">;
+  /** A state whose model is still being prepared. The old view stays up meanwhile. */
+  private waiting: { state: ArchiveState; id: AssemblyId; since: number } | null = null;
 
   constructor(private readonly container: HTMLElement) {
-    const small = Math.min(innerWidth, innerHeight) < 600;
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
@@ -123,7 +160,7 @@ export class Viewer {
     container.append(this.renderer.domElement);
 
     this.scene.environment = studioEnvironment(this.renderer);
-    this.floor = new StudioFloor(small ? 1024 : 2048);
+    this.floor = new StudioFloor(this.small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
     this.cabinLights = [
       [0, 111.3, -2.5],
@@ -146,7 +183,11 @@ export class Viewer {
     this.controls.addEventListener("start", () => {
       this.chasing = false;
       this.framed = false;
+      this.pressed = true;
     });
+    this.controls.addEventListener("end", () => (this.pressed = false));
+    this.drawn = { ...this.simulation.frame };
+    this.shadowed = { ...this.simulation.frame };
 
     this.labels = new LabelLayer(container);
     this.hotspots = new HotspotLayer(container, this.vehicle.anchors, (id) => useArchive.getState().openPart(id));
@@ -158,8 +199,13 @@ export class Viewer {
       this.layoutDirty = true;
     });
     this.resizer.observe(container);
-    this.unsubscribe = useArchive.subscribe((s) => this.onState(s));
+    this.unsubscribe = useArchive.subscribe((s) => this.receive(s));
     this.raf = requestAnimationFrame(this.tick);
+    this.warmup = new Warmup(
+      WARMUP,
+      [(id) => void this.model(id), (id) => this.compile(id), (id) => this.upload(id)],
+      () => !this.pressed && this.activeAt > 0 && performance.now() - this.activeAt > REST,
+    );
   }
 
   /* ---------- Camera commands ---------- */
@@ -187,6 +233,7 @@ export class Viewer {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    this.warmup.stop();
     this.unsubscribe();
     this.resizer.disconnect();
     this.controls.dispose();
@@ -201,6 +248,24 @@ export class Viewer {
     const messages = messagesFor(this.state.locale);
     this.renderer.domElement.setAttribute("aria-label", messages.ui.model);
     this.hotspots.translate(messages);
+  }
+
+  private receive(next: ArchiveState): void {
+    this.activeAt = performance.now();
+    const { stage } = resolveView(next);
+    if (stage.kind === "assembly" && !this.warmup.has(stage.id)) {
+      this.warmup.hurry(stage.id);
+      this.waiting = { state: next, id: stage.id, since: this.waiting?.since ?? performance.now() };
+    } else {
+      this.waiting = null;
+      this.onState(next);
+    }
+  }
+
+  private admit(): void {
+    const next = this.waiting?.state;
+    this.waiting = null;
+    if (next) this.onState(next);
   }
 
   private onState(next: ArchiveState): void {
@@ -232,7 +297,7 @@ export class Viewer {
       this.chasing = true;
     }
     if (this.reducedMotion.matches) this.simulation.settle(pose);
-    this.poseSignature = "";
+    this.dirty = true;
   }
 
   private assembly(id: AssemblyId): Assembly {
@@ -245,9 +310,77 @@ export class Viewer {
     return made;
   }
 
+  /* ---------- Warm-up ---------- */
+
+  private model(id: AssemblyId | "vehicle"): FullStack | Assembly {
+    return id === "vehicle" ? this.vehicle : this.assembly(id);
+  }
+
+  /**
+   * Hands `use` one model with everything in it switched on and half cut, which is when its materials need
+   * every program they will ever need. The live stage is back in place when this returns.
+   */
+  private rehearse<T>(id: AssemblyId | "vehicle", use: (root: Object3D) => T): T {
+    const model = this.model(id);
+    const roots = [this.vehicle.root, ...[...this.assemblies.values()].map((a) => a.root)];
+    const shown = roots.map((root) => root.visible);
+    if ("setSections" in model) model.setSections(SECTION_IDS);
+    model.update({ ...this.simulation.frame, cut: 0.5, explode: 0, power: 1, shipPlume: 1, boosterPlume: 1 });
+    const hidden: Object3D[] = [];
+    model.root.traverse((o) => {
+      if (!o.visible) hidden.push(o);
+      o.visible = true;
+    });
+    for (const root of roots) root.visible = root === model.root;
+    try {
+      return use(model.root);
+    } finally {
+      for (const o of hidden) o.visible = false;
+      roots.forEach((root, i) => (root.visible = shown[i] ?? false));
+      const { stage } = this.view;
+      if (stage.kind === "vehicle") this.vehicle.setSections(stage.sections);
+      this.pose(this.simulation.frame);
+    }
+  }
+
+  private compile(id: AssemblyId | "vehicle"): Promise<unknown> {
+    // Lights are counted twice when they hang inside the compiled root, as in the vehicle.
+    return this.rehearse(id, (root) => this.renderer.compileAsync(id === "vehicle" ? this.scene : root, this.camera, this.scene));
+  }
+
+  /** Draws the model into one pixel, which sends its buffers and textures to the GPU, then repairs the picture. */
+  private upload(id: AssemblyId | "vehicle"): void {
+    const { renderer, scene } = this;
+    this.rehearse(id, (root) => {
+      root.updateMatrixWorld(true);
+      const bounds = boundsOf([root]);
+      const { center, radius } = bounds.getBoundingSphere(new Sphere());
+      const eye = new OrthographicCamera(-radius, radius, radius, -radius, 0, radius * 4);
+      eye.position.copy(center).setZ(center.z + radius * 2);
+      this.floor.fit(bounds);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.render(scene, eye);
+      renderer.setScissorTest(false);
+    });
+    if (id !== "vehicle" && this.stageRoot !== this.model(id).root) this.release(this.assembly(id));
+    this.floor.fit(this.bounds);
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, this.camera);
+  }
+
+  /** Frees the GPU copy of a model that leaves the stage. Three sends it again when it returns, within a frame. */
+  private release({ root }: Assembly): void {
+    root.traverse((o) => {
+      if (o instanceof Mesh) o.geometry.dispose();
+    });
+  }
+
   private applyStage(changed: boolean): void {
     const { stage, pose } = this.view;
     if (changed) {
+      for (const a of this.assemblies.values()) if (a.root === this.stageRoot) this.release(a);
       this.vehicle.root.visible = stage.kind === "vehicle";
       for (const a of this.assemblies.values()) a.root.visible = false;
       if (stage.kind === "assembly") {
@@ -281,6 +414,7 @@ export class Viewer {
     this.bounds = boundsOf([this.stageRoot]);
     if (this.bounds.isEmpty()) this.bounds.set(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
     this.floor.fit(this.bounds);
+    this.shadowDirty = true;
     this.goal = this.framed ? this.solveGoal() : this.goal;
     this.pose(f);
   }
@@ -391,11 +525,15 @@ export class Viewer {
       distance: now.distance * Math.pow(this.goal.distance / now.distance, k),
       fov: MathUtils.lerp(now.fov, this.goal.fov, k),
     });
-    const settled =
-      Math.abs(turn) < 1e-4 &&
-      Math.abs(this.goal.distance / now.distance - 1) < 1e-4 &&
-      now.target.distanceTo(this.goal.target) < this.goal.distance * 1e-5;
-    if (settled) this.chasing = false;
+    const left = Math.max(
+      Math.abs(turn),
+      Math.abs(this.goal.elevation - now.elevation),
+      Math.abs(this.goal.distance / now.distance - 1),
+      now.target.distanceTo(this.goal.target) / this.goal.distance,
+    );
+    if (left > SETTLED) return;
+    this.place(this.goal);
+    this.chasing = false;
   }
 
   /** UI panels mark themselves with data-occludes; the subject is centred in what they leave free. */
@@ -403,6 +541,7 @@ export class Viewer {
     const { width, height } = this.container.getBoundingClientRect();
     if (width === 0 || height === 0) return;
     this.layoutDirty = false;
+    this.dirty = true;
     if (width !== this.size.width || height !== this.size.height) {
       this.size = { width, height };
       this.renderer.setSize(width, height, false);
@@ -435,14 +574,34 @@ export class Viewer {
     this.layoutDirty = true;
   }
 
-  private shiftLens(dt: number): void {
+  /** Slides the picture so its centre lands in the free part of the screen, and keeps the depth range tight. */
+  private aim(dt: number): void {
+    const { camera, offset, free } = this;
     const { width, height } = this.size;
-    const wantX = width / 2 - (this.free.left + this.free.right) / 2;
-    const wantY = height / 2 - (this.free.top + this.free.bottom) / 2;
+    const wantX = width / 2 - (free.left + free.right) / 2;
+    const wantY = height / 2 - (free.top + free.bottom) / 2;
     const k = this.reducedMotion.matches ? 1 : 1 - Math.exp(-7 * dt);
-    this.offset.x += (wantX - this.offset.x) * k;
-    this.offset.y += (wantY - this.offset.y) * k;
-    this.camera.setViewOffset(width, height, this.offset.x, this.offset.y, width, height);
+    offset.x = Math.abs(wantX - offset.x) < UNSEEN ? wantX : offset.x + (wantX - offset.x) * k;
+    offset.y = Math.abs(wantY - offset.y) < UNSEEN ? wantY : offset.y + (wantY - offset.y) * k;
+    const reach = camera.position.distanceTo(this.controls.target);
+    const near = Math.max(0.01, reach * 0.02);
+    const far = reach * 6 + this.bounds.getSize(boxSize).length() * 3;
+    const lens = [near, far, camera.fov, width, height, offset.x, offset.y] as const;
+    if (lens.every((value, i) => value === this.lens[i])) return;
+    this.lens = lens;
+    camera.near = near;
+    camera.far = far;
+    camera.setViewOffset(width, height, offset.x, offset.y, width, height);
+  }
+
+  /** How far the picture has slid since it was last drawn, in pixels at the depth of the target. */
+  private drift(): number {
+    const { camera, seen, offset } = this;
+    const focal = this.size.height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
+    const travel = camera.position.distanceTo(seen.position) / camera.position.distanceTo(this.controls.target);
+    const turn = camera.quaternion.angleTo(seen.quaternion);
+    const zoom = MathUtils.degToRad(Math.abs(camera.fov - seen.fov));
+    return (travel + turn + zoom) * focal + Math.abs(offset.x - seen.x) + Math.abs(offset.y - seen.y);
   }
 
   /* ---------- Loop ---------- */
@@ -451,13 +610,21 @@ export class Viewer {
     this.raf = requestAnimationFrame(this.tick);
     const elapsed = this.last === null ? 0 : now - this.last;
     this.last = now;
-    this.advance(Math.min(0.05, elapsed / 1000));
+    const { waiting } = this;
+    if (waiting && (this.warmup.has(waiting.id) || performance.now() - waiting.since > PATIENCE)) this.admit();
+    this.step(Math.min(0.05, elapsed / 1000));
   };
 
-  /** One frame. Public so the screenshot script can run the clock without waiting for it. */
+  /** One frame, now, with whatever the visitor last asked for. For scripts that cannot wait for the clock. */
   advance(dt: number): void {
+    this.admit();
+    this.step(dt);
+  }
+
+  private step(dt: number): void {
     const first = this.size.width === 1;
-    if (this.layoutDirty) this.layout();
+    // A panel that opens for the next view must not push the present one aside.
+    if (this.layoutDirty && !this.waiting) this.layout();
     const frame = this.simulation.step(dt, this.state.bench, this.view.pose);
     if (first) {
       this.simulation.settle(this.view.pose);
@@ -471,46 +638,53 @@ export class Viewer {
     this.controls.maxDistance = Math.max(this.goal.distance, this.bounds.getSize(boxSize).length()) * 4;
     if (this.chasing) this.chase(dt);
     this.controls.update();
-    this.shiftLens(dt);
-    const reach = this.camera.position.distanceTo(this.controls.target);
-    this.camera.near = Math.max(0.01, reach * 0.02);
-    this.camera.far = reach * 6 + this.bounds.getSize(boxSize).length() * 3;
-    this.camera.updateProjectionMatrix();
+    this.aim(dt);
 
-    const { interiorLight, tab, part, hotspots, labels } = this.state;
+    const posed = this.dirty || differs(frame, this.drawn, SHAPE) || differs(frame, this.drawn, GLOW);
+    const redraw = posed || this.drift() > UNSEEN;
+    if (redraw) this.draw(frame, posed);
+    if (redraw || this.easing) this.annotate(dt);
+  }
+
+  private draw(frame: SimFrame, posed: boolean): void {
+    const { interiorLight, tab, part } = this.state;
     const inside = tab === "interior" && !part;
-    for (const light of this.cabinLights) light.intensity = inside && interiorLight ? 36 : 0;
-    this.materials.thermal.value = frame.thermal;
-
-    const { stage } = this.view;
-    const live = stage.kind === "assembly" ? this.assembly(stage.id) : this.vehicle;
-    const { time, ...still } = frame;
-    const clock = "animated" in live && live.animated ? time : 0;
-    const pose = [clock, ...Object.values(still), interiorLight, this.view.key].join();
-    const camera = this.camera.position.toArray().join() + this.camera.projectionMatrix.elements.join();
-    const moved = pose !== this.poseSignature;
-    if (!moved && camera === this.cameraSignature) return;
-    if (moved) {
+    if (posed) {
+      for (const light of this.cabinLights) light.intensity = inside && interiorLight ? 36 : 0;
+      this.materials.thermal.value = frame.thermal;
       this.pose(frame);
-      this.renderer.shadowMap.needsUpdate = true;
+      Object.assign(this.drawn, frame);
+      this.dirty = false;
+      // A shaft under power is a blur, and its shadow lies inside the housing. By hand it turns slowly enough to watch.
+      const turned = frame.power === 0 && frame.shaftAngle !== this.shadowed.shaftAngle;
+      if (this.shadowDirty || turned || differs(frame, this.shadowed, SHAPE)) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.shadowDirty = false;
+        Object.assign(this.shadowed, frame);
+      }
     }
-    this.poseSignature = pose;
-    this.cameraSignature = camera;
-
     const plume = Math.max(frame.shipPlume, frame.boosterPlume, this.view.stage.kind === "assembly" ? frame.power : 0);
     this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
     this.renderer.render(this.scene, this.camera);
 
+    const { seen, camera, offset } = this;
+    seen.position.copy(camera.position);
+    seen.quaternion.copy(camera.quaternion);
+    seen.fov = camera.fov;
+    seen.x = offset.x;
+    seen.y = offset.y;
+    this.activeAt = performance.now();
+  }
+
+  private annotate(dt: number): void {
+    const { hotspots, labels, part, locale } = this.state;
+    const { stage } = this.view;
+    const { camera, free } = this;
     const { width, height } = this.size;
-    this.labels.show(labels && part ? live.labels : null, messagesFor(this.state.locale).labels);
-    this.labels.update(this.camera, width, height, this.free);
-    this.hotspots.update(
-      hotspots && !part && this.view.stage.kind === "vehicle",
-      this.camera,
-      width,
-      height,
-      this.free,
-    );
+    const live = stage.kind === "assembly" ? this.assembly(stage.id) : this.vehicle;
+    this.labels.show(labels && part ? live.labels : null, messagesFor(locale).labels);
+    this.easing = this.labels.update(dt, camera, width, height, free);
+    this.hotspots.update(hotspots && !part && stage.kind === "vehicle", camera, width, height, free);
   }
 }
 

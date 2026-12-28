@@ -2,21 +2,26 @@ import {
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
+  CustomBlending,
   CylinderGeometry,
   DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   Quaternion,
   ShapeUtils,
+  SrcAlphaFactor,
+  Texture,
   TubeGeometry,
   Vector2,
   Vector3,
   type Material,
   type Object3D,
 } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pack, shared, type Piece } from "./pack";
 
 /**
  * Shared solid-modelling helpers. Conventions:
@@ -183,13 +188,51 @@ export function bellContour(throat: number, exit: number, throatY: number, exitY
   });
 }
 
+/** Material.clone drops shader hooks, and the thermal overlays live in them. */
+export function cloneMaterial<T extends Material>(source: T): T {
+  const copy = source.clone();
+  copy.onBeforeCompile = source.onBeforeCompile;
+  copy.customProgramCacheKey = source.customProgramCacheKey;
+  return copy;
+}
+
+/** Private copies of shared materials, so one group can fade while the rest of the archive stays solid. */
+export class Fader {
+  private readonly copies = new Map<Material, Material>();
+
+  constructor(private readonly clone: (source: Material) => Material = cloneMaterial) {}
+
+  of(source: Material): Material {
+    const known = this.copies.get(source);
+    if (known) return known;
+    const copy = this.clone(source);
+    // The factors of NormalBlending, spelled out. Three compiles alpha out of an opaque material that blends
+    // normally, so `transparent` would need a second program in the middle of every fade.
+    copy.blending = CustomBlending;
+    copy.blendSrc = SrcAlphaFactor;
+    copy.blendDst = OneMinusSrcAlphaFactor;
+    copy.blendSrcAlpha = OneFactor;
+    copy.blendDstAlpha = OneMinusSrcAlphaFactor;
+    this.copies.set(source, copy);
+    return copy;
+  }
+
+  /** `cut` 0 is solid and 1 is gone. */
+  fade(cut: number): void {
+    for (const m of this.copies.values()) {
+      m.transparent = cut > 0.01;
+      m.opacity = 1 - cut;
+    }
+  }
+}
+
 export interface SplitOptions {
   profile: readonly P2[];
   material: Material;
   /** Section face. */
   cap: Material;
-  /** Opening azimuth and width in radians. Default: 100 degrees facing +z. */
-  wedge?: { center: number; width: number };
+  /** Opening azimuth and width in radians. */
+  wedge: { center: number; width: number };
   segments?: number;
 }
 
@@ -197,47 +240,14 @@ export interface SplitOptions {
  * A solid of revolution cut into a fixed body and a removable wedge. Closed, the two halves meet
  * exactly and read as one part.
  */
-export class SplitSolid {
-  readonly group = new Group();
-  readonly body: Mesh;
-  readonly wedge: Mesh;
-  private readonly direction: Vector3;
-  private readonly fading: Material[];
-
-  constructor({ profile, material, cap, wedge = { center: 0, width: (100 * Math.PI) / 180 }, segments }: SplitOptions) {
-    const from = wedge.center - wedge.width / 2;
-    this.body = new Mesh(revolve(profile, { start: from + wedge.width, sweep: TAU - wedge.width, segments }), [
-      material,
-      cap,
-    ]);
-    this.fading = [material.clone(), cap.clone()];
-    this.fading.forEach((m, i) => {
-      // Material.clone drops shader hooks, and the thermal overlay lives in one.
-      m.onBeforeCompile = (i === 0 ? material : cap).onBeforeCompile;
-    });
-    this.wedge = new Mesh(revolve(profile, { start: from, sweep: wedge.width, segments }), this.fading);
-    for (const m of [this.body, this.wedge]) m.castShadow = m.receiveShadow = true;
-    this.direction = polar(wedge.center, 1);
-    this.group.add(this.body, this.wedge);
-  }
-
-  /**
-   * cut 0..1 slides the wedge out by `slide` while fading it away.
-   * explode 0..1 holds it, opaque, at `reach`.
-   */
-  open(cut: number, explode: number, reach: number, slide = reach * 0.6): void {
-    this.wedge.position.copy(this.direction).multiplyScalar(explode * reach + cut * slide);
-    this.wedge.visible = cut < 0.985;
-    for (const m of this.fading) {
-      const transparent = cut > 0.01;
-      if (m.transparent !== transparent) {
-        m.transparent = transparent;
-        m.needsUpdate = true;
-      }
-      m.opacity = 1 - cut;
-    }
-    this.wedge.castShadow = cut < 0.5;
-  }
+export function splitSolid({ profile, material, cap, wedge, segments }: SplitOptions): { body: Mesh; wedge: Mesh } {
+  const from = wedge.center - wedge.width / 2;
+  const part = (start: number, sweep: number) => {
+    const m = new Mesh(revolve(profile, { start, sweep, segments }), [material, cap]);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  return { body: part(from + wedge.width, TAU - wedge.width), wedge: part(from, wedge.width) };
 }
 
 /* ---------- Small parts ---------- */
@@ -287,21 +297,9 @@ export function boltCircle(count: number, radius: number, size: number, y: numbe
   return mesh(merge(heads), material);
 }
 
+/** One geometry out of many, with UVs, for a mesh that is still to be baked or moved. */
 export function merge(geometries: BufferGeometry[]): BufferGeometry {
-  const flat = geometries.map((g) => {
-    const out = g.index ? g.toNonIndexed() : g.clone();
-    out.clearGroups();
-    for (const name of Object.keys(out.attributes)) {
-      if (name !== "position" && name !== "normal" && name !== "uv") out.deleteAttribute(name);
-    }
-    if (!out.getAttribute("uv")) {
-      out.setAttribute("uv", new BufferAttribute(new Float32Array(out.getAttribute("position").count * 2), 2));
-    }
-    return out;
-  });
-  const merged = mergeGeometries(flat);
-  if (!merged) throw new Error("Geometries could not be merged");
-  return merged;
+  return pack(geometries.map((geometry) => ({ geometry })));
 }
 
 export interface BakedPart {
@@ -309,41 +307,51 @@ export interface BakedPart {
   material: Material;
 }
 
-/** Flatten a static object tree to one geometry per material. Use before instancing or to cut draw calls. */
-export function bake(root: Object3D): BakedPart[] {
+/** Visits every run of triangles in a static tree with its material and its place in the tree. */
+export function pieces(root: Object3D, visit: (material: Material, piece: Piece) => void): void {
   root.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(root.matrixWorld).invert();
-  const buckets = new Map<Material, BufferGeometry[]>();
-  const push = (material: Material | undefined, g: BufferGeometry) => {
-    if (!material) return;
-    const bucket = buckets.get(material);
-    if (bucket) bucket.push(g);
-    else buckets.set(material, [g]);
-  };
   root.traverse((o) => {
     if (!(o instanceof Mesh) || o instanceof InstancedMesh) return;
     const matrix = new Matrix4().multiplyMatrices(inverse, o.matrixWorld);
-    const source: BufferGeometry = o.geometry;
-    const materials: Material | Material[] = o.material;
-    if (Array.isArray(materials) && source.index) {
-      const all = source.index.array;
-      for (const group of source.groups) {
-        if (group.count === 0) continue;
-        const slice = source.clone();
-        slice.setIndex([...all.slice(group.start, group.start + group.count)]);
-        push(materials[group.materialIndex ?? 0], slice.toNonIndexed().applyMatrix4(matrix));
+    const geometry: BufferGeometry = o.geometry;
+    const materials: Material[] = Array.isArray(o.material) ? o.material : [o.material];
+    if (materials.length > 1) {
+      for (const { start, count, materialIndex = 0 } of geometry.groups) {
+        const material = materials[materialIndex];
+        if (material && count > 0) visit(material, { geometry, matrix, start, count });
       }
-    } else {
-      push(Array.isArray(materials) ? materials[0] : materials, source.clone().applyMatrix4(matrix));
+    } else if (materials[0]) {
+      visit(materials[0], { geometry, matrix });
     }
   });
-  return [...buckets].map(([material, list]) => ({ material, geometry: merge(list) }));
+}
+
+/** Whether a material reads UVs. Flat metals do not, and most of the vehicle is flat metal. */
+export const isTextured = (material: Material) => Object.values(material).some((value) => value instanceof Texture);
+
+/** Flatten a static object tree to one geometry per material. Use before instancing or to cut draw calls. */
+export function bake(root: Object3D): BakedPart[] {
+  const buckets = new Map<Material, Piece[]>();
+  pieces(root, (material, piece) => {
+    const bucket = buckets.get(material);
+    if (bucket) bucket.push(piece);
+    else buckets.set(material, [piece]);
+  });
+  return [...buckets].map(([material, list]) => ({ material, geometry: shared(pack(list, { uv: isTextured(material) })) }));
+}
+
+/** A mesh that never moves inside its group. */
+export function fixed(geometry: BufferGeometry, material: Material): Mesh {
+  const m = mesh(geometry, material);
+  m.matrixAutoUpdate = false;
+  return m;
 }
 
 /** Bake a static tree into a new, light group. */
 export function baked(root: Object3D): Group {
   const g = new Group();
-  for (const part of bake(root)) g.add(mesh(part.geometry, part.material));
+  for (const part of bake(root)) g.add(fixed(part.geometry, part.material));
   return g;
 }
 

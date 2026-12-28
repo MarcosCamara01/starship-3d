@@ -22,7 +22,7 @@ function create(m: Materials) {
   const { cast, bellRibs } = m.textures;
   return {
     /** Printed and hot-pressed powerhead casings: satin titanium grey. */
-    casing: metal("#85888d", 0.6, { roughnessMap: cast.roughness, bumpMap: cast.bump, bumpScale: 0.05 }),
+    casing: metal("#85888d", 0.6, { roughnessMap: cast.surface, bumpMap: cast.surface, bumpScale: 0.05 }),
     /** Nozzle and chamber jackets: oxidised gunmetal, darker than the powerhead. */
     jacket: metal("#535458", 0.44, { metalness: 0.88 }),
     /** Brazed tubes of the vacuum bell below the regenerative section. */

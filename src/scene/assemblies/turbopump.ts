@@ -63,7 +63,7 @@ const group = (...children: Object3D[]) => {
 
 export function createTurbopump(m: Materials): Assembly {
   const e = engineMaterials(m);
-  const f = new Foundry(e.casing, [e.hotWall]);
+  const f = new Foundry(e.casing.roughnessMap, [e.hotWall]);
   const openings = new Openings(f);
   const travel = new Travel();
   const spinners: Spinner[] = [];

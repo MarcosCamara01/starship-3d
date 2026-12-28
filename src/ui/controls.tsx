@@ -95,11 +95,12 @@ export function Slider(props: {
   );
 }
 
-export function SliderTrack({ style, children, ref }: { style?: CSSProperties; children: ReactNode; ref?: Ref<HTMLSpanElement> }) {
+/** A slider that moves on every frame takes `fill` and scales it directly, which skips the style pass of a variable. */
+export function SliderTrack({ style, children, fill }: { style?: CSSProperties; children: ReactNode; fill?: Ref<HTMLSpanElement> }) {
   return (
-    <span className="slider-track" ref={ref} style={style}>
+    <span className="slider-track" style={style}>
       <span className="slider-rail">
-        <span className="slider-fill" />
+        <span className="slider-fill" ref={fill} />
       </span>
       {children}
     </span>

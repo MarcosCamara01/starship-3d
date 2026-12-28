@@ -1,6 +1,6 @@
 import { CylinderGeometry, Group, SphereGeometry, Vector3, type Material } from "three";
 import { RAPTOR, RVAC } from "../dimensions";
-import { bake, mesh, pipe, polar, rod, scaleUv, TAU, type BakedPart, type P2 } from "./kit";
+import { mesh, pipe, polar, rod, scaleUv, TAU, type P2 } from "./kit";
 import type { Materials } from "./materials";
 import { plain, torus } from "./propulsion/elements";
 import { engineMaterials } from "./propulsion/engineMaterials";
@@ -34,10 +34,10 @@ export type EngineKind = "seaLevel" | "vacuum";
 export type EngineDetail = "low" | "mid" | "high";
 
 /**
- * Closed Raptor 3 as merged geometry, ready for `Instances`. Origin is the gimbal pivot, nozzle along -y.
+ * Closed Raptor 3, ready to be cast and drawn many times. Origin is the gimbal pivot, nozzle along -y.
  * It shares its contours with the isolated Raptor assembly, so both read as the same engine.
  */
-export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materials): BakedPart[] {
+export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materials): Group {
   const g = new Group();
   const e = engineMaterials(m);
   const high = detail === "high";
@@ -121,5 +121,5 @@ export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materi
     g.add(weld(0.236, -1.82, e.ground));
     for (const y of [-0.7655, -1.1265]) side.add(weld(0.148, y, e.ground));
   }
-  return bake(g);
+  return g;
 }

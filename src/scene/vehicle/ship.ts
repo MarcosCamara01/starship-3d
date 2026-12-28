@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { DOWNCOMER_RADIUS, HEADER, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, RVAC, SECTION_SPAN, SHIP_ENGINES, shipOuterRadius, VEHICLE_WEDGE, WALL } from "../../dimensions";
 import type { SectionId, SimFrame } from "../../types";
-import { baked, domeContour, mesh, pipe, polar, revolve, ring, rod, scaleUv, stage, TAU, type P2 } from "../kit";
+import { domeContour, mesh, pipe, polar, revolve, ring, rod, scaleUv, stage, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
 import { raptorExterior } from "../raptorExterior";
@@ -508,7 +508,7 @@ export function createShip(m: Materials): Ship {
 
   const shields = sections.map((s) => {
     const steel = s.id === "shipNose" ? noseContour() : barrelContour(s.id);
-    const shell = baked(tiledShell(m, steel, SECTION_SPAN[s.id][0]));
+    const shell = m.alloys.cast(tiledShell(m, steel, SECTION_SPAN[s.id][0]));
     s.group.add(shell);
     return shell;
   });
@@ -531,13 +531,13 @@ export function createShip(m: Materials): Ship {
   const seaLength = 17;
   const vacuumLength = 15;
   const seaBank = new EngineBank(
-    raptorExterior("seaLevel", "low", m),
+    m.alloys.parts(raptorExterior("seaLevel", "low", m)),
     seats({ ...seaLevel, y: gimbalY, gimbals: true, group: "all" }),
     new Plume({ exitRadius: RAPTOR.exitRadius, length: seaLength, exitY: RAPTOR.y.exit, count: 3 }),
     RAPTOR.y.exit,
   );
   const vacuumBank = new EngineBank(
-    raptorExterior("vacuum", "low", m),
+    m.alloys.parts(raptorExterior("vacuum", "low", m)),
     seats({ ...vacuum, y: gimbalY, gimbals: false, group: "all" }),
     new Plume({ exitRadius: RVAC.exitRadius, length: vacuumLength, exitY: -RVAC.length, vacuum: true, count: 3 }),
     -RVAC.length,

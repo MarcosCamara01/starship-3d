@@ -10,9 +10,12 @@ export interface Rect {
   bottom: number;
 }
 
-const SVG = "http://www.w3.org/2000/svg";
 const world = new Vector3();
 const facing = new Vector3();
+/** Moves smaller than this stay undrawn, pixels. */
+const STILL = 0.15;
+/** Seconds a leader line takes to appear or leave, like the CSS transition of its label. */
+const FADE = 0.14;
 
 const isShown = (o: Object3D): boolean => {
   for (let n: Object3D | null = o; n; n = n.parent) if (!n.visible) return false;
@@ -25,31 +28,46 @@ const isFacing = (camera: Camera, point: Vector3, normal: Vector3): boolean =>
 interface Callout {
   anchor: LabelAnchor;
   element: HTMLDivElement;
-  line: SVGPolylineElement;
-  dot: SVGRectElement;
   side: -1 | 1 | 0;
   x: number;
   y: number;
   width: number;
+  shown: boolean;
   /** Where the label should sit, clear of the others. */
   row: number;
   /** Current label position, eased, so re-sorting never teleports. */
   at: number | null;
+  /** Leader line as drawn: the end at the label, its height, then the anchor. */
+  line: [end: number, y: number, x: number, anchorY: number];
+  /** Left edge of the label as written to the page. */
+  left: number;
+  /** 0 to 1, opacity of the leader line. */
+  ink: number;
 }
 
-/** 3D callouts with leader lines, stacked in two margins so they never cover each other. */
+/**
+ * 3D callouts with leader lines, stacked in two margins so they never cover each other.
+ * The lines are drawn on a canvas, because moving an SVG shape lays the page out again on every frame.
+ */
 export class LabelLayer {
   private readonly root = document.createElement("div");
-  private readonly svg = document.createElementNS(SVG, "svg");
+  private readonly canvas = document.createElement("canvas");
+  private readonly ink = this.canvas.getContext("2d");
   private callouts: Callout[] = [];
   private source: readonly LabelAnchor[] | null = null;
   private text: Messages["labels"] | null = null;
+  /** Viewport width the labels were measured at. The type shrinks on a phone. */
+  private measured = 0;
+  private stale = false;
+  private colours = { line: "", dot: "" };
 
   constructor(container: HTMLElement) {
     this.root.className = "callouts";
     this.root.setAttribute("aria-hidden", "true");
-    this.root.append(this.svg);
+    this.root.append(this.canvas);
     container.append(this.root);
+    // The names are wider or narrower once the real typeface arrives.
+    void document.fonts.ready.then(() => (this.stale = true));
   }
 
   show(labels: readonly LabelAnchor[] | null, text: Messages["labels"]): void {
@@ -57,30 +75,36 @@ export class LabelLayer {
     if (labels !== this.source) this.rebuild(labels);
     this.text = text;
     for (const c of this.callouts) c.element.textContent = text[c.anchor.text];
+    this.stale = true;
   }
 
   private rebuild(labels: readonly LabelAnchor[] | null): void {
     this.source = labels;
-    this.svg.replaceChildren();
     for (const c of this.callouts) c.element.remove();
     this.root.classList.toggle("is-on", labels !== null);
+    // A canvas without a size holds no memory.
+    this.canvas.width = this.canvas.height = 0;
+    const style = getComputedStyle(this.root);
+    this.colours = { line: style.getPropertyValue("--ink"), dot: style.getPropertyValue("--signal") };
     this.callouts = (labels ?? []).map((anchor) => {
       const element = document.createElement("div");
       element.className = "callout";
-      const line = document.createElementNS(SVG, "polyline");
-      const dot = document.createElementNS(SVG, "rect");
-      dot.setAttribute("width", "5");
-      dot.setAttribute("height", "5");
-      this.svg.append(line, dot);
+      element.style.opacity = "0";
       this.root.append(element);
-      return { anchor, element, line, dot, side: 0, x: 0, y: 0, width: 0, row: 0, at: null };
+      return { anchor, element, side: 0, x: 0, y: 0, width: 0, shown: false, row: 0, at: null, line: [0, 0, 0, 0], left: NaN, ink: 0 };
     });
   }
 
-  update(camera: Camera, width: number, height: number, free: Rect): void {
-    if (this.callouts.length === 0) return;
+  /** Returns whether a label is still on its way, so the caller keeps the clock running. */
+  update(dt: number, camera: Camera, width: number, height: number, free: Rect): boolean {
+    if (this.callouts.length === 0) return false;
+    if (this.stale || this.measured !== width) {
+      this.stale = false;
+      this.measured = width;
+      for (const c of this.callouts) c.width = c.element.offsetWidth;
+    }
     const middle = (free.left + free.right) / 2;
-    const shown = this.callouts.filter((c) => {
+    const inView = this.callouts.filter((c) => {
       let on = isShown(c.anchor.object);
       if (on) {
         world.copy(c.anchor.local).applyMatrix4(c.anchor.object.matrixWorld);
@@ -89,14 +113,12 @@ export class LabelLayer {
         c.x = ((world.x + 1) / 2) * width;
         c.y = ((1 - world.y) / 2) * height;
       }
-      const inView =
-        on && world.z < 1 && c.x > free.left && c.x < free.right && c.y > free.top - 10 && c.y < free.bottom + 10;
-      c.element.style.opacity = c.line.style.opacity = c.dot.style.opacity = inView ? "1" : "0";
-      if (!inView) c.at = null;
-      return inView;
+      on &&= world.z < 1 && c.x > free.left && c.x < free.right && c.y > free.top - 10 && c.y < free.bottom + 10;
+      if (!on) c.at = null;
+      return on;
     });
     // Hysteresis: a label changes margin only after its anchor clearly crosses the middle.
-    for (const c of shown) {
+    for (const c of inView) {
       if (c.side === 0) c.side = c.x < middle ? -1 : 1;
       else if (c.side === -1 && c.x > middle + 40) c.side = 1;
       else if (c.side === 1 && c.x < middle - 40) c.side = -1;
@@ -105,15 +127,19 @@ export class LabelLayer {
     const narrow = free.right - free.left < 520;
     const pitch = narrow ? 22 : 26;
     const capacity = Math.max(1, Math.floor((free.bottom - free.top) / pitch));
-    const rows = ([-1, 1] as const).flatMap((side) => {
-      const column = shown.filter((c) => c.side === side).sort((a, b) => a.y - b.y);
-      column.slice(capacity).forEach((c) => {
-        c.element.style.opacity = c.line.style.opacity = c.dot.style.opacity = "0";
-      });
-      return column.slice(0, capacity);
-    });
+    const rows = ([-1, 1] as const).flatMap((side) =>
+      inView
+        .filter((c) => c.side === side)
+        .sort((a, b) => a.y - b.y)
+        .slice(0, capacity),
+    );
+    for (const c of this.callouts) {
+      const shown = rows.includes(c);
+      if (shown === c.shown) continue;
+      c.shown = shown;
+      c.element.style.opacity = shown ? "1" : "0";
+    }
     rows.sort((a, b) => a.y - b.y);
-    for (const c of rows) c.width = c.element.offsetWidth;
     // Two long names on opposite sides of a phone also need a row each.
     const collide = (a: Callout, b: Callout) => a.side === b.side || (narrow && a.width + b.width + 4 > free.right - free.left);
     rows.forEach((c, i) => {
@@ -126,6 +152,8 @@ export class LabelLayer {
       return [...below, c];
     }, []);
 
+    let travelling = false;
+    let redraw = false;
     for (const side of [-1, 1] as const) {
       const column = rows.filter((c) => c.side === side);
       const widest = Math.max(0, ...column.map((c) => c.width));
@@ -134,17 +162,56 @@ export class LabelLayer {
       const shared =
         side === -1 ? Math.max(free.left + widest, Math.min(...xs) - 90) : Math.min(free.right - widest, Math.max(...xs) + 90);
       for (const c of column) {
-        c.at = c.at === null ? c.row : c.at + (c.row - c.at) * 0.25;
+        c.at = c.at === null || Math.abs(c.row - c.at) < STILL ? c.row : c.at + (c.row - c.at) * 0.25;
+        travelling ||= c.at !== c.row;
         // The end of the label that faces the model.
         const edge = narrow ? (side === -1 ? free.left + c.width : free.right - c.width) : shared;
-        const x = side === -1 ? edge - c.width : edge;
-        c.element.style.transform = `translate(${x.toFixed(1)}px, ${(c.at - 11).toFixed(1)}px)`;
-        const elbow = side === -1 ? edge + 18 : edge - 18;
-        const from = side === -1 ? edge + 4 : edge - 4;
-        c.line.setAttribute("points", `${from},${c.at} ${elbow},${c.at} ${c.x},${c.y}`);
-        c.dot.setAttribute("x", (c.x - 2.5).toFixed(1));
-        c.dot.setAttribute("y", (c.y - 2.5).toFixed(1));
+        const left = side === -1 ? edge - c.width : edge;
+        const [end, y, x, anchorY] = c.line;
+        const moved = Math.max(Math.abs(edge - end), Math.abs(c.at - y), Math.abs(c.x - x), Math.abs(c.y - anchorY), Math.abs(left - c.left));
+        // NaN, for a label that was never placed, must count as a move.
+        if (moved < STILL) continue;
+        c.line = [edge, c.at, c.x, c.y];
+        c.left = left;
+        c.element.style.transform = `translate(${left.toFixed(1)}px, ${(c.at - 11).toFixed(1)}px)`;
+        redraw = true;
       }
+    }
+    for (const c of this.callouts) {
+      const goal = c.shown ? 1 : 0;
+      if (c.ink === goal) continue;
+      c.ink = goal ? Math.min(1, c.ink + dt / FADE) : Math.max(0, c.ink - dt / FADE);
+      redraw = true;
+      travelling ||= c.ink !== goal;
+    }
+    if (redraw || this.canvas.width === 0) this.draw(width, height);
+    return travelling;
+  }
+
+  private draw(width: number, height: number): void {
+    const { ink, canvas } = this;
+    if (!ink) return;
+    const scale = Math.min(devicePixelRatio, 2);
+    const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ink.setTransform(scale, 0, 0, scale, 0, 0);
+    ink.clearRect(0, 0, width, height);
+    ink.strokeStyle = this.colours.line;
+    ink.fillStyle = this.colours.dot;
+    for (const { line: [end, y, x, anchorY], side, ink: amount } of this.callouts) {
+      if (amount === 0) continue;
+      const eased = amount * amount * (3 - 2 * amount);
+      ink.globalAlpha = eased * 0.5;
+      ink.beginPath();
+      ink.moveTo(end - side * 4, y);
+      ink.lineTo(end - side * 18, y);
+      ink.lineTo(x, anchorY);
+      ink.stroke();
+      ink.globalAlpha = eased;
+      ink.fillRect(x - 2.5, anchorY - 2.5, 5, 5);
     }
   }
 }
@@ -152,7 +219,7 @@ export class LabelLayer {
 /** Numbered catalogue markers on the vehicle. */
 export class HotspotLayer {
   private readonly root = document.createElement("div");
-  private readonly spots: { anchor: VehicleAnchor; button: HTMLButtonElement; title: HTMLSpanElement; shown: boolean }[];
+  private readonly spots: { anchor: VehicleAnchor; button: HTMLButtonElement; title: HTMLSpanElement; shown: boolean; x: number; y: number }[];
 
   constructor(container: HTMLElement, anchors: readonly VehicleAnchor[], open: (id: PartId) => void) {
     this.root.className = "hotspots";
@@ -168,7 +235,7 @@ export class HotspotLayer {
       button.append(n, title);
       button.addEventListener("click", () => open(anchor.part));
       this.root.append(button);
-      return { anchor, button, title, shown: false };
+      return { anchor, button, title, shown: false, x: NaN, y: NaN };
     });
     container.append(this.root);
   }
@@ -197,7 +264,11 @@ export class HotspotLayer {
         shown &&= !taken.some((o) => Math.hypot(o.x - x, o.y - y) < 27);
         if (shown) {
           taken.push({ x, y });
-          s.button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+          if (!(Math.abs(x - s.x) < STILL && Math.abs(y - s.y) < STILL)) {
+            s.x = x;
+            s.y = y;
+            s.button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+          }
         }
       }
       if (shown !== s.shown) {

@@ -9,7 +9,7 @@ import {
   type Object3D,
   type Vector3,
 } from "three";
-import { merge, mesh, polar, stage, TAU, type P2 } from "../kit";
+import { Fader, merge, mesh, polar, stage, TAU, type P2 } from "../kit";
 import type { Foundry } from "./foundry";
 
 /** An azimuth range. Casings are built once for the part that stays and once for the part that opens. */
@@ -272,10 +272,12 @@ export interface OpeningOptions {
  * go with the side they belong to.
  */
 export class Openings {
-  private readonly clones = new Map<Material, Material>();
+  private readonly fader: Fader;
   private readonly pairs: Opened[] = [];
 
-  constructor(private readonly foundry: Foundry) {}
+  constructor(private readonly foundry: Foundry) {
+    this.fader = new Fader((source) => foundry.copy(source));
+  }
 
   add(
     { start, sweep }: Sector,
@@ -285,7 +287,7 @@ export class Openings {
     const out = new Group();
     const wedge = this.foundry.cast(build({ start, sweep }));
     for (const child of wedge.children) {
-      if ("material" in child) child.material = this.fading(child.material as Material);
+      if ("material" in child) child.material = this.fader.of(child.material as Material);
     }
     const body = this.foundry.cast(build({ start: start + sweep, sweep: TAU - sweep - strip }));
     const between = strip > 0 ? this.foundry.cast(build({ start: start - strip, sweep: strip })) : null;
@@ -305,14 +307,6 @@ export class Openings {
     return out;
   }
 
-  private fading(material: Material): Material {
-    const known = this.clones.get(material);
-    if (known) return known;
-    const copy = this.foundry.fading(material);
-    this.clones.set(material, copy);
-    return copy;
-  }
-
   update(cut: number, explode: number): void {
     for (const { body, wedge, strip, slideAlong, travelAlong, reach, back, slide, from } of this.pairs) {
       const out = stage(explode, from, from === 0 ? 0.7 : 1);
@@ -322,14 +316,7 @@ export class Openings {
       wedge.visible = cut < 0.985;
       for (const child of wedge.children) child.castShadow = cut < 0.5;
     }
-    const transparent = cut > 0.01;
-    for (const m of this.clones.values()) {
-      if (m.transparent !== transparent) {
-        m.transparent = transparent;
-        m.needsUpdate = true;
-      }
-      m.opacity = 1 - cut;
-    }
+    this.fader.fade(cut);
   }
 }
 

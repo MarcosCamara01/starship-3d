@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Path, Shape, Vector2, type Material } from "three";
-import { bake, boltCircle, merge, mesh, revolve, ring, type BakedPart, type P2 } from "./kit";
+import { boltCircle, merge, mesh, revolve, ring, type BakedPart, type P2 } from "./kit";
 import type { Materials } from "./materials";
 import { prism } from "./mechanisms/solids";
 
@@ -166,7 +166,7 @@ export function gridFinParts(m: Materials, material: Material = m.gridFin): Bake
   const shaft = revolve(ring(0.142, GRID_FIN.shaftRadius, -0.1, GRID_FIN.hubX - 0.01), { segments: 40 });
   shaft.rotateZ(-Math.PI / 2);
   g.add(mesh(shaft, m.machined));
-  return bake(g);
+  return m.alloys.parts(g);
 }
 
 /** How far below the fin shaft the tower arm bears on the catch point. */
