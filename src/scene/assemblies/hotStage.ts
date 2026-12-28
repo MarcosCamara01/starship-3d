@@ -2,6 +2,7 @@ import { Group, Matrix4, Quaternion, Vector3 } from "three";
 import { RADIUS, STAGING, stagingTravel } from "../../dimensions";
 import type { Assembly } from "../../types";
 import { bake, domeContour, Instances, mesh, polar, revolve, ring, rod, stage, TAU, wall, type P2 } from "../kit";
+import { ventRing } from "../plume";
 import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
 import { finishes, type Finishes } from "../mechanisms/finishes";
@@ -256,6 +257,8 @@ export function createHotStage(shared: Materials): Assembly {
   const upper = section(buildUpper);
   const ship = section(buildShip);
   const latches = new Latches(m);
+  const vents = ventRing(BAYS, 1.05, EDGE);
+  root.add(vents.group);
   const crown = new Group().add(upper.group, latches.group);
   root.add(lower.group, truss.group, dome.group, shield.group, crown, ship.group);
   const sections = [lower, truss, dome, shield, upper, ship];
@@ -276,7 +279,9 @@ export function createHotStage(shared: Materials): Assembly {
     labels: callouts.labels,
     focus: {},
     view: { azimuth: 30, elevation: 20 },
-    update({ stageSep, cut, explode }) {
+    update({ stageSep, cut, explode, power, time }) {
+      const burn = stage(stageSep, STAGING.ignition, STAGING.release) * (1 - stagingTravel(stageSep));
+      vents.update(power * burn * (1 - cut) * (1 - explode), time);
       const apart = stage(explode, 0, 1);
       const lift = LIFT * stagingTravel(stageSep);
       for (const s of sections) s.open(cut);
