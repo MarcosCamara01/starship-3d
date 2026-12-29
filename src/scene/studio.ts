@@ -127,6 +127,7 @@ export class StudioFloor {
   readonly group = new Group();
   readonly key = new DirectionalLight("#fff6ea", 2.1);
   private readonly fill = new HemisphereLight("#ffffff", "#d8d2c8", 0.35);
+  private readonly darkStudio = { value: false };
   private shadowOpacity = 0.2;
   private readonly shadowPlane: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly blob: Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -146,6 +147,19 @@ export class StudioFloor {
     this.key.shadow.map = map;
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.shadowPlane = new Mesh(plane, new ShadowMaterial({ color: "#2a231c", opacity: 0.2 }));
+    this.shadowPlane.material.onBeforeCompile = (shader) => {
+      shader.uniforms.uDarkStudio = this.darkStudio;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vFloor;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFloor = position.xz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform bool uDarkStudio;\nvarying vec2 vFloor;")
+        .replace(
+          "#include <tonemapping_fragment>",
+          `if (uDarkStudio) gl_FragColor.a *= 1.0 - smoothstep(0.016, 0.13, length(vFloor));
+           #include <tonemapping_fragment>`,
+        );
+    };
     this.shadowPlane.receiveShadow = true;
     this.blob = new Mesh(plane, new MeshBasicMaterial({ map: contactBlob(), transparent: true, depthWrite: false }));
     this.blob.renderOrder = -1;
@@ -155,6 +169,7 @@ export class StudioFloor {
 
   setTheme(theme: Theme): void {
     const dark = theme === "dark";
+    this.darkStudio.value = dark;
     this.key.intensity = dark ? 1.85 : 2.1;
     this.fill.intensity = dark ? 0.4 : 0.35;
     this.shadowPlane.material.color.set(dark ? "#000000" : "#2a231c");

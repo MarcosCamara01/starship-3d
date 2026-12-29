@@ -1,5 +1,5 @@
 import { Group, Matrix4, Mesh, MeshStandardMaterial, type Texture } from "three";
-import { SECTION_SPAN, sectionLift } from "../dimensions";
+import { RING_HEIGHT, SECTION_SPAN, sectionLift } from "../dimensions";
 import { SECTION_IDS, type LabelAnchor, type SectionId, type SimFrame, type VehicleAnchor } from "../types";
 import { polar, stage, TAU } from "./kit";
 import { Plume } from "./plume";
@@ -22,6 +22,28 @@ const OPEN_ENDED: readonly SectionId[] = ["boosterAft", "hotStage", "shipAft"];
 export function createFullStack(materials: Materials): FullStack {
   const steel = materials.steel.clone();
   steel.name = "Vehicle steel";
+  const ringsPerRepeat = 1 / (materials.textures.steel.surface.repeat.y * RING_HEIGHT);
+  steel.onBeforeCompile = (shader) => {
+    shader.uniforms.uDarkStudio = materials.darkStudio;
+    // Broad ripples in the rolled sheet flatten at each circumferential weld.
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform bool uDarkStudio;")
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+         if (uDarkStudio) {
+           float ring = vBumpMapUv.y * ${ringsPerRepeat.toFixed(1)};
+           float span = sin(ring * PI);
+           vec2 ripple = vec2(
+             texture2D(bumpMap, vec2(vBumpMapUv.x * 2.0, ring * 0.21), 3.5).r,
+             texture2D(bumpMap, vec2(vBumpMapUv.x + 0.35, ring * 0.31), 3.5).r
+           );
+           ripple = clamp(ripple - 0.5, -0.06, 0.06) * (0.65 * span * span);
+           vec3 tangent = cross(viewMatrix[1].xyz, normal);
+           normal = normalize(normal + tangent * ripple.x + cross(normal, tangent) * ripple.y);
+         }`,
+      );
+  };
   const m = { ...materials, steel };
   const root = new Group();
   const booster = createBooster(m);
