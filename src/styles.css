@@ -667,6 +667,133 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .bar .segmented button { padding: 0 5px; }
 }
 
+/* ---------- CJK typography (scoped so Latin locales stay pixel-identical) ---------- */
+
+:root:lang(ja) {
+  --display: "Archivo", "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+  --sans: "Work Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+}
+
+:root:lang(zh) {
+  --display: "Archivo", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --sans: "Work Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+:root:lang(ko) {
+  --display: "Archivo", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --sans: "Work Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) :is(.display, .bench h2, .heading, .sheet h2, .dialog h2, .plate strong, .webgl-fallback-card h1) {
+  letter-spacing: 0;
+  word-spacing: normal;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .sheet h2,
+:is(:lang(ja), :lang(zh), :lang(ko)) .dialog h2 {
+  font-size: 34px;
+  line-height: 1.22;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .dialog-info h2 {
+  font-size: 26px;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .bench h2 {
+  font-size: 26px;
+  line-height: 1.18;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .sheet .heading {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .bench .heading {
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) .plate strong {
+  font-size: 19px;
+  line-height: 1.26;
+}
+
+:is(:lang(ja), :lang(zh), :lang(ko)) :is(.sheet-summary, .sheet-body, .info, .plate-summary) {
+  line-height: 1.65;
+}
+
+:lang(ko) :is(.sheet h2, .dialog h2, .bench h2, .plate strong, .sheet-summary, .sheet-body, .info, .plate-summary) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* CJK glyphs have no condensed Archivo variant; keep compact controls at sans size to avoid clipping. */
+:is(:lang(ja), :lang(zh), :lang(ko)) .sheet .segmented button {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-stretch: normal;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  word-spacing: normal;
+}
+
+@media (width <= 1100px), (height <= 520px) {
+  :is(:lang(ja), :lang(zh), :lang(ko)) :is(.tabs button, .segmented button, .fire, .bar .quiet) {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-stretch: normal;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    word-spacing: normal;
+  }
+}
+
+@media (width <= 760px) and (aspect-ratio <= 4/3) {
+  :is(:lang(ja), :lang(zh), :lang(ko)) .sheet h2,
+  :is(:lang(ja), :lang(zh), :lang(ko)) .dialog h2 {
+    font-size: 26px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .dialog-info h2 {
+    font-size: 22px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .plate strong {
+    font-size: 17px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .tabs button {
+    font-size: 12px;
+  }
+}
+
+@media (width > 760px) and (height <= 520px), (width <= 760px) and (aspect-ratio > 4/3) {
+  :is(:lang(ja), :lang(zh), :lang(ko)) .sheet h2,
+  :is(:lang(ja), :lang(zh), :lang(ko)) .dialog h2 {
+    font-size: 24px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .bench h2 {
+    font-size: 20px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .strip .readouts dt {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-stretch: normal;
+    font-size: 10px;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .sheet .segmented button {
+    font-size: 11.5px;
+  }
+}
+
+@media (width <= 620px) and (aspect-ratio > 4/3) {
+  :is(:lang(ja), :lang(zh), :lang(ko)) :is(.bar .quiet, .bar .segmented button, .tabs button, .fire) {
+    font-size: 11.5px;
+    letter-spacing: 0;
+  }
+  :is(:lang(ja), :lang(zh), :lang(ko)) .bench h2 {
+    font-size: 17px;
+  }
+}
+
 /* ---------- Keyboard and reduced motion ---------- */
 
 [data-input="keyboard"] :is(.sheet-panel, .dock, .bar, .bench-side, .strip, .dialog, .switch-track, .switch-knob, .tabs button, .tabs button::before, .tabs button::after, .segmented button, .segmented button::before, .chip, .chip::before, .fire, .fire::before, .plate, .plate::after, .part-row, .part-row::after) { transition-duration: 0s; }
