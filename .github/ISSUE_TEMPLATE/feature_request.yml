@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a new Starship V3 component, inspection view, translation, or engineering improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or gap
+      description: Describe what is missing or hard to inspect in the current viewer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Explain the behavior, 3D component, or UI control you want to add.
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: Public references
+      description: Optional links to public SpaceX specifications, flight photos, or measurements that ground the change.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Expected scope
+      description: Check any areas this proposal would touch.
+      options:
+        - label: Procedural 3D geometry or src/dimensions.ts (no external mesh binaries)
+        - label: UI controls or B4 Heavy Type styles
+        - label: Copy across all 6 languages (en, es, fr, de, it, pt)
+        - label: Verification scripts or tooling
