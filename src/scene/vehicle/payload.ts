@@ -8,9 +8,9 @@ export const DECK = SECTION_SPAN.shipBay[0] + DOME_HEIGHT + 0.08;
 const LEVELS = 24;
 const PITCH = 0.17;
 /** Underside of the lowest satellite, vehicle space. */
-export const FIRST = DECK + 0.44;
+export const FIRST = DECK + 0.462;
 const SIZE = { x: 6.2, z: 3 } as const;
-const CENTRE_Z = -0.62;
+export const CENTRE_Z = -0.62;
 const RAIL_X = SIZE.x / 2 + 0.17;
 
 /** Starlink V3 rack: a chain-driven elevator that lowers flat satellites to the leeward slot. */

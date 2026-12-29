@@ -286,69 +286,95 @@ function blastDomeMaps() {
   const petals = 6;
   const color = paint(2048, 2048, [DOME_PLAN, DOME_PLAN], SRGBColorSpace, (ctx, w, h) => {
     const m = w / DOME_PLAN;
-    ctx.fillStyle = "#b4b2ae";
+    ctx.fillStyle = "#bfc0be";
     ctx.fillRect(0, 0, w, h);
-    clouds(ctx, w, h, 95, 7, 0.14);
+    clouds(ctx, w, h, 95, 7, 0.12);
     ctx.translate(w / 2, h / 2);
     const turn = (Math.PI * 2) / petals;
-    /** Outline of one doubler: a drop with its point towards the crown. */
+    /** Outline of one petal doubler, as on B24: narrow at the crown, broad near the rim. */
     const drop = (grow: number) => {
       ctx.beginPath();
-      ctx.moveTo(0, (1.02 - grow) * m);
-      ctx.bezierCurveTo((0.5 + grow) * m, 1.5 * m, (1.12 + grow) * m, 2.1 * m, (1.04 + grow) * m, 2.7 * m);
-      ctx.bezierCurveTo((0.9 + grow) * m, (3.3 + grow) * m, (-0.9 - grow) * m, (3.3 + grow) * m, (-1.04 - grow) * m, 2.7 * m);
-      ctx.bezierCurveTo((-1.12 - grow) * m, 2.1 * m, (-0.5 - grow) * m, 1.5 * m, 0, (1.02 - grow) * m);
+      ctx.moveTo(0, (1.0 - grow) * m);
+      ctx.bezierCurveTo((0.68 + grow) * m, 1.48 * m, (1.42 + grow) * m, 2.25 * m, (1.52 + grow) * m, 2.98 * m);
+      ctx.bezierCurveTo((1.44 + grow) * m, (3.72 + grow) * m, (-1.44 - grow) * m, (3.72 + grow) * m, (-1.52 - grow) * m, 2.98 * m);
+      ctx.bezierCurveTo((-1.42 - grow) * m, 2.25 * m, (-0.68 - grow) * m, 1.48 * m, 0, (1.0 - grow) * m);
       ctx.closePath();
     };
-    const slot = (x: number, y: number, angle: number) => {
+    const slot = (x: number, y: number, angle: number, len = 0.08, wide = 0.03) => {
       ctx.save();
       ctx.translate(x * m, y * m);
       ctx.rotate(angle);
-      ctx.fillRect(-0.034 * m, -0.013 * m, 0.068 * m, 0.026 * m);
+      ctx.fillRect((-len / 2) * m, (-wide / 2) * m, len * m, wide * m);
       ctx.restore();
+    };
+    const plug = (x: number, y: number, r: number) => {
+      ctx.beginPath();
+      ctx.arc(x * m, y * m, r * m, 0, Math.PI * 2);
+      ctx.fillStyle = "#3b3c3f";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(222,223,220,0.75)";
+      ctx.lineWidth = 0.022 * m;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x * m, y * m, r * 0.58 * m, 0, Math.PI * 2);
+      ctx.fillStyle = "#262729";
+      ctx.fill();
     };
     for (let i = 0; i < petals; i++) {
       ctx.save();
       ctx.rotate(i * turn);
-      // Gore weld between two doublers, then the spot welds along it.
+      // Weld between two doublers.
       ctx.save();
       ctx.rotate(turn / 2);
-      ctx.fillStyle = "rgba(92,84,74,0.55)";
-      ctx.fillRect(-0.012 * m, 0.95 * m, 0.024 * m, 3.4 * m);
-      ctx.fillStyle = "rgba(74,60,48,0.8)";
-      for (let r = 1.15; r < 3.7; r += 0.13) for (const x of [-0.12, 0.12]) slot(x, r, Math.PI / 2);
+      ctx.fillStyle = "rgba(62,58,54,0.68)";
+      ctx.fillRect(-0.015 * m, 0.96 * m, 0.03 * m, 3.45 * m);
+      ctx.fillStyle = "rgba(44,40,38,0.88)";
+      for (let r = 1.12; r < 3.74; r += 0.13) for (const x of [-0.11, 0.11]) slot(x, r, Math.PI / 2);
+      plug(0, 3.92, 0.145);
       ctx.restore();
       drop(0);
-      ctx.fillStyle = "rgba(206,204,199,0.5)";
+      ctx.fillStyle = "rgba(216,217,214,0.48)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(92,82,70,0.7)";
-      ctx.lineWidth = 0.018 * m;
+      ctx.strokeStyle = "rgba(56,52,48,0.8)";
+      ctx.lineWidth = 0.024 * m;
       ctx.stroke();
-      ctx.strokeStyle = "rgba(90,74,60,0.62)";
-      ctx.lineWidth = 0.05 * m;
-      ctx.setLineDash([0.028 * m, 0.062 * m]);
-      drop(-0.07);
+      ctx.strokeStyle = "rgba(46,42,40,0.84)";
+      ctx.lineWidth = 0.056 * m;
+      ctx.setLineDash([0.036 * m, 0.058 * m]);
+      drop(-0.075);
       ctx.stroke();
       ctx.setLineDash([]);
-      drop(-0.15);
+      drop(-0.155);
       ctx.save();
       ctx.clip();
-      ctx.fillStyle = "rgba(74,60,48,0.8)";
-      for (let r = 1.25; r < 3.15; r += 0.15) for (let k = -9; k <= 9; k++) slot(k * 0.125, r, 0);
+      ctx.fillStyle = "rgba(44,40,38,0.88)";
+      for (let r = 1.24; r < 3.56; r += 0.16) {
+        const count = Math.max(3, Math.round((r * turn * 0.95) / 0.135));
+        for (let k = -Math.ceil(count / 2); k <= Math.ceil(count / 2); k++) {
+          const a = (k / Math.max(1, count)) * turn * 0.92;
+          slot(Math.sin(a) * r, Math.cos(a) * r, -a);
+        }
+      }
       ctx.restore();
+      plug(0, 4.02, 0.095);
       ctx.restore();
     }
-    ctx.fillStyle = "rgba(74,60,48,0.8)";
-    for (const r of [0.22, 0.36, 0.5, 0.64, 0.78]) {
-      const count = Math.round((Math.PI * 2 * r) / 0.12);
+    // Crown.
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.96 * m, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(214,215,212,0.42)";
+    ctx.fill();
+    ctx.fillStyle = "rgba(44,40,38,0.88)";
+    for (const r of [0.18, 0.32, 0.46, 0.6, 0.74, 0.87]) {
+      const count = Math.round((Math.PI * 2 * r) / 0.115);
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2;
-        slot(Math.sin(a) * r, Math.cos(a) * r, Math.PI / 2 - a);
+        slot(Math.sin(a) * r, Math.cos(a) * r, Math.PI / 2 - a, 0.072, 0.028);
       }
     }
-    ctx.strokeStyle = "rgba(92,82,70,0.65)";
-    ctx.lineWidth = 0.02 * m;
-    for (const r of [0.92, 3.62]) {
+    ctx.strokeStyle = "rgba(56,52,48,0.78)";
+    ctx.lineWidth = 0.024 * m;
+    for (const r of [0.96, 3.76]) {
       ctx.beginPath();
       ctx.arc(0, 0, r * m, 0, Math.PI * 2);
       ctx.stroke();

@@ -50,7 +50,7 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
              float leading = smoothstep(0.08, 0.52, n.y);
              heat = mix(heat, 0.99, max(leading, hinge * 0.92));
            } else if (uFairing) {
-             heat = mix(heat, 0.94, 0.92);
+             heat = mix(heat, 0.94, 0.92 * smoothstep(-0.15, 0.55, n.z));
            } else {
              heat += 0.33 * smoothstep(${base.toFixed(2)}, ${tip.toFixed(2)}, vHeatPos.y);
            }
@@ -78,7 +78,7 @@ export function createMaterials(small = false) {
     roughnessMap: t.steel.surface,
     roughness: 0.87,
     bumpMap: t.steel.surface,
-    bumpScale: 1.2,
+    bumpScale: 0.55,
   });
   const tps = new MeshStandardMaterial({
     map: t.tps.color,

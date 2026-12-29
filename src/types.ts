@@ -134,8 +134,14 @@ export interface VehicleAnchor {
   part: PartId;
   object: Object3D;
   local: Vector3;
+  /** Alternate local position once the leeward hull panel opens (cutaway or exploded). */
+  openLocal?: Vector3;
   /** Outward direction in vehicle space, used to hide hotspots on the far side. */
   normal: Vector3;
   /** Metres of vehicle to keep in frame around the anchor. */
   radius: number;
+  /** True (default) for internal parts whose cutaway aims at the vehicle axis; false for exterior parts. */
+  interior?: boolean;
+  /** Optional azimuth and elevation overrides (degrees) when framing this part in context. */
+  contextView?: { azimuth?: number; elevation?: number; cutElevation?: number };
 }

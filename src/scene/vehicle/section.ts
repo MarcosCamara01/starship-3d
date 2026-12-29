@@ -243,8 +243,8 @@ export class Section {
     this.inside.add(mesh(g.translate(p.x, p.y, p.z), this.m.machined));
   }
 
-  /** Composite pressure bottle on two straps. */
-  bottle(phi: number, r: number, y: number, length: number, radius: number): void {
+  /** Composite pressure bottle on two straps. `wallRadius` is where the brackets meet the hull at a height. */
+  bottle(phi: number, r: number, y: number, length: number, radius: number, wallRadius: (y: number) => number = () => INNER_RADIUS): void {
     const { m } = this;
     const half = length / 2;
     const g = new Group();
@@ -257,8 +257,8 @@ export class Section {
     g.add(mesh(revolve(body, { segments: 28 }), m.blackGlaze));
     for (const at of [-half * 0.45, half * 0.45]) {
       g.add(mesh(revolve(ring(radius - 0.004, radius + 0.014, at - 0.04, at + 0.04), { segments: 28 }), m.machined));
-      const gap = INNER_RADIUS - r - radius;
-      if (gap > 0.05) g.add(mesh(new BoxGeometry(0.12, 0.08, gap), m.stringer, [0, at, radius + gap / 2 + 0.006]));
+      const gap = wallRadius(y + at) - r - radius;
+      if (gap > 0.05) g.add(mesh(new BoxGeometry(0.12, 0.08, gap), m.stringer, [0, at, radius + gap / 2 + 0.002]));
     }
     g.add(mesh(revolve(ring(0, 0.035, half - 0.01, half + 0.09), { segments: 14 }), m.machined));
     this.at(phi, g);
