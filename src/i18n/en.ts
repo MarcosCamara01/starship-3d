@@ -153,6 +153,7 @@ export type LabelText = (typeof LABELS)[number];
  */
 export const en = {
   ui: {
+    subtitle: "Ship + Super Heavy · 124.4 m",
     tabs: { exterior: "Exterior", interior: "Interior", mechanics: "Mechanics", exploded: "Exploded", controls: "Controls" },
     vehicles: { stack: "Full Stack", ship: "Ship", booster: "Booster" },
     compartments: { payload: "Payload Bay", tanks: "Propellant Tanks", engines: "Engine Bay" },
@@ -290,7 +291,7 @@ export const en = {
     },
   },
 
-  labels: Object.fromEntries(LABELS.map((text) => [text, text])) as { readonly [K in LabelText]: string },
+  labels: { ...Object.fromEntries(LABELS.map((text) => [text, text])), "Silica Fibre Tile": "Silica Fiber Tile" } as { readonly [K in LabelText]: string },
 
   /** Values marked "est." are not published by SpaceX. */
   parts: {
@@ -468,7 +469,7 @@ export const en = {
       summary: "Raptor with a large fixed nozzle for use above the atmosphere.",
       body: [
         "In vacuum the exhaust keeps expanding after it leaves the engine. A longer and wider nozzle turns more of that expansion into thrust. The turbopumps and the chamber are close to those of the sea-level engine.",
-        "The nozzle is too wide to swing beside its neighbours, so the engine is fixed to the ship. Methane cools the bell all the way down. Copper lines the chamber and the throat, where the heat is greatest. The long bell is drawn in nickel alloy, because SpaceX has not published its material.",
+        "The nozzle is too wide to swing beside its neighbors, so the engine is fixed to the ship. Methane cools the bell all the way down. Copper lines the chamber and the throat, where the heat is greatest. The long bell is drawn in nickel alloy, because SpaceX has not published its material.",
       ],
       specs: [
         ["Thrust", "275 tf"],

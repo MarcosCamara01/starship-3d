@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const ko: Messages = {
   ui: {
+    subtitle: "우주선 + Super Heavy · 124.4 m",
     tabs: { exterior: "외부", interior: "내부", mechanics: "메커니즘", exploded: "분해도", controls: "제어" },
     vehicles: { stack: "전체 기체", ship: "우주선", booster: "부스터" },
     compartments: { payload: "페이로드실", tanks: "추진제 탱크", engines: "엔진실" },

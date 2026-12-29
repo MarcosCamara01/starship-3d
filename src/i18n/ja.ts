@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const ja: Messages = {
   ui: {
+    subtitle: "シップ + Super Heavy · 124.4 m",
     tabs: { exterior: "外観", interior: "内部", mechanics: "機構", exploded: "分解", controls: "操作" },
     vehicles: { stack: "全体", ship: "シップ", booster: "ブースター" },
     compartments: { payload: "ペイロード室", tanks: "推進剤タンク", engines: "エンジン室" },
