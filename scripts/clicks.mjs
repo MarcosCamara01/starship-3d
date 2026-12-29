@@ -209,10 +209,21 @@ async function languages() {
   const store = (page, pick) => page.evaluate((key) => window.__archive.store.getState()[key], pick);
 
   const start = async () => {
-    const [spanish, unknown] = await Promise.all([open({ ...desktop, locale: "es-ES" }), open({ ...desktop, locale: "ja-JP" })]);
+    const [spanish, japanese, chinese, chineseSg, korean, unknown] = await Promise.all([
+      open({ ...desktop, locale: "es-ES" }),
+      open({ ...desktop, locale: "ja-JP" }),
+      open({ ...desktop, locale: "zh-CN" }),
+      open({ ...desktop, locale: "zh-Hans-SG" }),
+      open({ ...desktop, locale: "ko-KR" }),
+      open({ ...desktop, locale: "sv-SE" }),
+    ]);
     check("a Spanish browser starts in Spanish", (await lang(spanish)) === "es" && (await store(spanish, "locale")) === "es");
+    check("a Japanese browser starts in Japanese", (await lang(japanese)) === "ja" && (await store(japanese, "locale")) === "ja");
+    check("a Simplified Chinese browser starts in Chinese", (await lang(chinese)) === "zh" && (await store(chinese, "locale")) === "zh");
+    check("a zh-Hans-SG browser starts in Chinese", (await lang(chineseSg)) === "zh" && (await store(chineseSg, "locale")) === "zh");
+    check("a Korean browser starts in Korean", (await lang(korean)) === "ko" && (await store(korean, "locale")) === "ko");
     check("an unknown language starts in English", (await lang(unknown)) === "en");
-    await unknown.close();
+    await Promise.all([japanese.close(), chinese.close(), chineseSg.close(), korean.close(), unknown.close()]);
 
     // The first title with an accent, typed without it.
     const wanted = await spanish.evaluate(async (module) => {
@@ -344,7 +355,7 @@ async function languages() {
     await page.close();
   };
 
-  await Promise.all([start(), change(), ...["es", "fr", "de", "it", "pt"].map(leftovers)]);
+  await Promise.all([start(), change(), ...["es", "fr", "de", "it", "pt", "ja", "zh", "ko"].map(leftovers)]);
 }
 
 /** One case per finding of the code review. */
