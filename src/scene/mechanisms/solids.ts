@@ -163,11 +163,15 @@ export function loft(
   return g;
 }
 
+type PlateEdge = "y0" | "y1" | "start" | "end";
+const PLATE_EDGES: readonly PlateEdge[] = ["y0", "y1", "start", "end"];
+
 /**
  * Bent plate: a path listed in the direction of growing azimuth is the outer face and the plate grows
- * inwards. Geometry group 0 is the two faces and group 1 the four edges.
+ * inwards. Geometry group 1 is the edges named in `cut`, where the model is sectioned. The two faces and
+ * the edges the part was made with are group 0.
  */
-export function plate(path: readonly XZ[], thickness: number, y0: number, y1: number): BufferGeometry {
+export function plate(path: readonly XZ[], thickness: number, y0: number, y1: number, cut = PLATE_EDGES): BufferGeometry {
   const n = path.length;
   const at = (i: number): XZ => path[Math.min(n - 1, Math.max(0, i))] ?? [0, 0];
   const segment = (i: number): XZ => {
@@ -224,27 +228,33 @@ export function plate(path: readonly XZ[], thickness: number, y0: number, y1: nu
       else quad(a, d, c, b);
     }
   }
-  const faces = index.length;
   const flat = (points: readonly (readonly [number, number, number])[], nn: readonly [number, number, number]) => {
     const [a, b, c, d] = points.map((p): Corner => ({ p, n: nn, uv: [p[0] + p[2], p[1]] }));
     if (a && b && c && d) quad(a, b, c, d);
   };
-  for (let i = 0; i < n - 1; i++) {
-    const [ox0, oz0] = at(i);
-    const [ox1, oz1] = at(i + 1);
-    const [ix0, iz0] = inner[i] ?? [0, 0];
-    const [ix1, iz1] = inner[i + 1] ?? [0, 0];
-    flat([[ox0, y1, oz0], [ox1, y1, oz1], [ix1, y1, iz1], [ix0, y1, iz0]], [0, 1, 0]);
-    flat([[ox0, y0, oz0], [ix0, y0, iz0], [ix1, y0, iz1], [ox1, y0, oz1]], [0, -1, 0]);
-  }
-  for (const i of [0, n - 1]) {
-    const [ox, oz] = at(i);
-    const [ix, iz] = inner[i] ?? [0, 0];
-    const [nx, nz] = segment(i === 0 ? 0 : n - 2);
-    const corners = [[ox, y0, oz], [ox, y1, oz], [ix, y1, iz], [ix, y0, iz]] as const;
-    if (i === 0) flat(corners, [-nz, 0, nx]);
-    else flat([...corners].reverse(), [nz, 0, -nx]);
-  }
+  const edge = (which: PlateEdge) => {
+    if (which === "start" || which === "end") {
+      const i = which === "start" ? 0 : n - 1;
+      const [ox, oz] = at(i);
+      const [ix, iz] = inner[i] ?? [0, 0];
+      const [nx, nz] = segment(i === 0 ? 0 : n - 2);
+      const corners = [[ox, y0, oz], [ox, y1, oz], [ix, y1, iz], [ix, y0, iz]] as const;
+      if (i === 0) flat(corners, [-nz, 0, nx]);
+      else flat([...corners].reverse(), [nz, 0, -nx]);
+      return;
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const [ox0, oz0] = at(i);
+      const [ox1, oz1] = at(i + 1);
+      const [ix0, iz0] = inner[i] ?? [0, 0];
+      const [ix1, iz1] = inner[i + 1] ?? [0, 0];
+      if (which === "y1") flat([[ox0, y1, oz0], [ox1, y1, oz1], [ix1, y1, iz1], [ix0, y1, iz0]], [0, 1, 0]);
+      else flat([[ox0, y0, oz0], [ix0, y0, iz0], [ix1, y0, iz1], [ox1, y0, oz1]], [0, -1, 0]);
+    }
+  };
+  for (const which of PLATE_EDGES) if (!cut.includes(which)) edge(which);
+  const faces = index.length;
+  for (const which of cut) edge(which);
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
   g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));

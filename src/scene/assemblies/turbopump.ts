@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Vector3, type Object3D } from "three";
 import type { Assembly } from "../../types";
-import { clamp01, domeContour, merge, mesh, polar, TAU, type P2 } from "../kit";
+import { clamp01, domeContour, merge, mesh, polar, stage, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { Callouts } from "../propulsion/callouts";
 import {
@@ -19,7 +19,7 @@ import {
 import { engineMaterials } from "../propulsion/engineMaterials";
 import { Foundry } from "../propulsion/foundry";
 import { HotGas } from "../propulsion/hotGas";
-import { spinAll, type Spinner } from "../propulsion/powerheads";
+import { port, spinAll, type Spinner } from "../propulsion/powerheads";
 import {
   azimuths,
   boltRing,
@@ -45,8 +45,11 @@ const CORE_CUT = opening(-96, 14);
 const LIFT = { reach: 0.62, slide: 0.12, along: -55 * DEG };
 
 const SCROLL = { y: 0.2215, exit: 180 * DEG, bore: 0.25, wall: 0.016, min: 0.022, max: 0.06 } as const;
+/** Turn over which the full scroll closes down to its tongue, under the root of the discharge pipe. */
+const TONGUE = 16 * DEG;
 const scrollRadius = (phi: number) => {
-  const turn = ((((phi - SCROLL.exit - DEG) % TAU) + TAU) % TAU) / TAU;
+  const past = (((phi - SCROLL.exit) % TAU) + TAU) % TAU;
+  const turn = past < TONGUE ? 1 - stage(past, 0, TONGUE) : (past - TONGUE) / (TAU - TONGUE);
   return SCROLL.min + (SCROLL.max - SCROLL.min) * turn;
 };
 const arc = (r: number, y: number, radius: number, from: number, to: number, steps: number): P2[] =>
@@ -322,7 +325,7 @@ export function createTurbopump(m: Materials): Assembly {
           boltRing(32, 0.278, 0.0062, 0.082, m.bolt, s, { up: -1 }),
           boltRing(30, 0.2445, 0.0058, -0.241, m.bolt, s),
         );
-        if (inSector(EXHAUST_PHI, s)) g.add(exhaust(m, warm));
+        if (inSector(EXHAUST_PHI, s)) g.add(exhaust(m, warm), port(EXHAUST_PHI, 0.239, EXHAUST_Y, 0.058, e.ground, e.shadowGap));
         return g;
       },
       LIFT,
@@ -424,16 +427,16 @@ export function createTurbopump(m: Materials): Assembly {
     .add("Helical Inducer", inducerPart, on(0.05, -40, 0.34), "open")
     .add("Shrouded Impeller", impellerPart, on(0.17, -50, 0.245), "open")
     .add("Vaned Diffuser", diffuser, on(0.22, 60, 0.21), "open")
-    .add("Volute", volute, on(0.355, 80, 0.2215))
+    .add("Volute", volute, on(0.35, 48, 0.251))
     .add("LOX Discharge", volute, new Vector3(-0.36, 0.2215, -0.22), "closed")
     .add("Bearing Housing", core, on(0.29, -30, 0.11), "closed")
-    .add("Ball Bearing", frontBearing, on(0.056, -45, 0.18), "open")
+    .add("Ball Bearing", frontBearing, on(0.073, 14, 0.152), "open")
     .add("Labyrinth Seal", shaft, on(0.044, -45, 0.07), "open")
     .add("Rear Bearing", rearBearing, on(0.056, -45, -0.133), "open")
-    .add("Exhaust Collector", housing, on(0.262, 70, -0.13))
+    .add("Exhaust Collector", housing, on(0.262, 43, -0.14))
     .add("Turbine Case", turbineCase, on(0.224, 10, -0.34), "closed")
     .add("Turbine Rotor", firstWheel, on(0.186, -30, -0.356), "open")
-    .add("Stator Nozzle Ring", firstStator, on(0.192, 60, -0.392), "open")
+    .add("Stator Nozzle Ring", firstStator, on(0.192, 22, -0.38), "open")
     .add("Preburner Dome", dome, on(0.224, 60, -0.52));
   return {
     root,
@@ -477,11 +480,12 @@ function discharge(m: Materials, look: { skin: Materials["bolt"]; wet: Materials
 }
 
 const EXHAUST_PHI = 138 * DEG;
+const EXHAUST_Y = -0.13;
 function exhaust(m: Materials, look: { skin: Materials["bolt"]; wet: Materials["bolt"]; cap: Materials["bolt"] }): Group {
   const g = group(
     shell(
-      fillet([[0.106, 0.4], [0.106, 0.382], [0.078, 0.377, 0.01], [0.07, 0.31, 0.04], [0.074, 0.235]]),
-      [[0.058, 0.4], [0.058, 0.235]],
+      fillet([[0.106, 0.4], [0.106, 0.382], [0.078, 0.377, 0.01], [0.07, 0.31, 0.04], [0.074, 0.245]]),
+      [[0.058, 0.4], [0.058, 0.245]],
       FULL,
       look,
       56,
@@ -490,7 +494,7 @@ function exhaust(m: Materials, look: { skin: Materials["bolt"]; wet: Materials["
   );
   // Local y becomes the outward radial.
   g.rotation.set(Math.PI / 2, EXHAUST_PHI, 0, "YXZ");
-  g.position.y = -0.13;
+  g.position.y = EXHAUST_Y;
   return g;
 }
 

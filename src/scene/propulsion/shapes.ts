@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CylinderGeometry,
   Group,
+  Mesh,
   ShapeUtils,
   Vector2,
   type Material,
@@ -203,6 +204,7 @@ export function weld(radius: number, y: number, material: Material, sector = FUL
 
 export function shell(outer: ContourSource, inner: ContourSource, sector: Sector, look: ShellLook, segments?: number) {
   const m = mesh(shellGeometry(outer, inner, sector, segments), look.skin);
+  if (sector.sweep < TAU - 1e-5) m.userData.hasCapGroup = true;
   return Object.assign(m, { material: [look.skin, look.wet, look.cap] });
 }
 
@@ -244,6 +246,8 @@ interface Opened {
   wedge: Group;
   /** Stays for the cutaway and leaves with the wedge when exploded, so casings part in true halves. */
   strip: Group | null;
+  /** Section faces, hidden while closed so that no red shows along the seams. */
+  caps: Group[];
   slideAlong: Vector3;
   travelAlong: Vector3;
   reach: number;
@@ -279,24 +283,72 @@ export class Openings {
     this.fader = new Fader((source) => foundry.copy(source));
   }
 
+  private castSplit(tree: Object3D, fade: boolean): { part: Group; caps: Group | null } {
+    const saved: { mesh: Mesh; material: Material | Material[] }[] = [];
+    let hasCaps = false;
+    tree.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      saved.push({ mesh: o, material: o.material });
+      if (o.userData.hasCapGroup && Array.isArray(o.material) && o.material.length === 3) {
+        hasCaps = true;
+        o.material = [o.material[0]!, o.material[1]!, undefined as unknown as Material];
+      } else if (o.userData.sectionCap) {
+        hasCaps = true;
+        o.material = [];
+      }
+    });
+    const part = this.foundry.cast(tree);
+    let caps: Group | null = null;
+    if (hasCaps) {
+      for (const { mesh: o, material } of saved) {
+        if (o.userData.hasCapGroup && Array.isArray(material) && material.length === 3) {
+          o.material = [undefined as unknown as Material, undefined as unknown as Material, material[2]!];
+        } else if (o.userData.sectionCap) {
+          o.material = material;
+        } else {
+          o.material = [];
+        }
+      }
+      const built = this.foundry.cast(tree);
+      if (built.children.length > 0) {
+        caps = built;
+        caps.visible = false;
+        part.add(caps);
+      }
+    }
+    for (const { mesh: o, material } of saved) o.material = material;
+    if (fade) {
+      const applyFade = (g: Group) => {
+        for (const child of g.children) {
+          if (child instanceof Mesh) child.material = this.fader.of(child.material as Material);
+        }
+      };
+      applyFade(part);
+      if (caps) applyFade(caps);
+    }
+    return { part, caps };
+  }
+
   add(
     { start, sweep }: Sector,
     build: (sector: Sector) => Object3D,
     { reach = 0, back = 0, slide = 0.2, strip = 0, along = start + (sweep - strip) / 2, from = 0 }: OpeningOptions = {},
   ): Group {
     const out = new Group();
-    const wedge = this.foundry.cast(build({ start, sweep }));
-    for (const child of wedge.children) {
-      if ("material" in child) child.material = this.fader.of(child.material as Material);
-    }
-    const body = this.foundry.cast(build({ start: start + sweep, sweep: TAU - sweep - strip }));
-    const between = strip > 0 ? this.foundry.cast(build({ start: start - strip, sweep: strip })) : null;
+    const caps: Group[] = [];
+    const { part: wedge, caps: wedgeCaps } = this.castSplit(build({ start, sweep }), true);
+    const { part: body, caps: bodyCaps } = this.castSplit(build({ start: start + sweep, sweep: TAU - sweep - strip }), false);
+    const split = strip > 0 ? this.castSplit(build({ start: start - strip, sweep: strip }), false) : null;
+    if (bodyCaps) caps.push(bodyCaps);
+    if (wedgeCaps) caps.push(wedgeCaps);
+    if (split?.caps) caps.push(split.caps);
     out.add(body, wedge);
-    if (between) out.add(between);
+    if (split) out.add(split.part);
     this.pairs.push({
       body,
       wedge,
-      strip: between,
+      strip: split?.part ?? null,
+      caps,
       slideAlong: polar(start + sweep / 2, 1),
       travelAlong: polar(along, 1),
       reach,
@@ -308,13 +360,17 @@ export class Openings {
   }
 
   update(cut: number, explode: number): void {
-    for (const { body, wedge, strip, slideAlong, travelAlong, reach, back, slide, from } of this.pairs) {
+    for (const { body, wedge, strip, caps, slideAlong, travelAlong, reach, back, slide, from } of this.pairs) {
       const out = stage(explode, from, from === 0 ? 0.7 : 1);
+      const showCaps = cut > 0.01 || (out > 0.001 && (reach > 0 || back > 0));
       body.position.copy(travelAlong).multiplyScalar(-out * back);
       strip?.position.copy(travelAlong).multiplyScalar(out * reach);
       wedge.position.copy(travelAlong).multiplyScalar(out * reach).addScaledVector(slideAlong, cut * slide);
       wedge.visible = cut < 0.985;
-      for (const child of wedge.children) child.castShadow = cut < 0.5;
+      for (const c of caps) c.visible = showCaps;
+      wedge.traverse((child) => {
+        if (child instanceof Mesh) child.castShadow = cut < 0.5;
+      });
     }
     this.fader.fade(cut);
   }

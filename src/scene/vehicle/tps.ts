@@ -1,4 +1,4 @@
-import { Group } from "three";
+import { Group, Mesh, type BufferGeometry } from "three";
 import { TILE_PITCH } from "../textures";
 import { mesh, revolve, type P2 } from "../kit";
 import type { Materials } from "../materials";
@@ -57,6 +57,18 @@ function bevelNormal([nr, ny]: P2, sign: 1 | -1): P2 {
   return [nr * BEVEL_COS - ny * BEVEL_SIN * sign, ny * BEVEL_COS + nr * BEVEL_SIN * sign];
 }
 
+/** Rewrites the UVs of a `patch` around the axis: each ring keeps its distance to the tip, `reach`. */
+function layInPlan(tiles: BufferGeometry, reach: readonly number[]): void {
+  const position = tiles.getAttribute("position");
+  const uv = tiles.getAttribute("uv");
+  const perRing = position.count / reach.length;
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const k = (reach[Math.floor(i / perRing)] ?? 0) / (Math.hypot(x, z) || 1);
+    uv.setXY(i, x * k, z * k);
+  }
+}
+
 /** The part of a contour above height `y`. */
 function startingAt(contour: readonly P2[], y: number): P2[] {
   const i = contour.findIndex((p) => p[1] > y);
@@ -66,10 +78,17 @@ function startingAt(contour: readonly P2[], y: number): P2[] {
   return [[a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]), y], ...contour.slice(i)];
 }
 
+/**
+ * How a tiled surface finishes at an azimuth. "lap" runs a strip on past it to cover the joint with the
+ * steel, "flush" stops there, and "cut" stops at the section plane and shows a section face.
+ */
+type TileEnd = "lap" | "flush" | "cut";
 /** Azimuth range of a tiled surface. */
 export interface TileArc {
   start: number;
   sweep: number;
+  /** First and last azimuth. Default: "lap" on both. */
+  ends?: readonly [TileEnd, TileEnd];
 }
 const WINDWARD: TileArc = { start: -TPS_HALF, sweep: TPS_HALF * 2 };
 /** What the windward shell leaves open. */
@@ -80,7 +99,7 @@ export const LEEWARD: TileArc = { start: TPS_HALF, sweep: Math.PI * 2 - TPS_HALF
  * its own circumference, because one hexagon grid cannot wrap an ogive without squashing. Courses that
  * begin below `lowest` are left out; the rest keep their places, so shells with different arcs line up.
  */
-export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, { start, sweep }: TileArc = WINDWARD, lowest = -Infinity): Group {
+export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, { start, sweep, ends = ["lap", "lap"] }: TileArc = WINDWARD, lowest = -Infinity): Group {
   const g = new Group();
   const steps = Math.ceil((sweep / WINDWARD.sweep) * 72);
   const stations = measure(offsetContour(whole, FACE));
@@ -144,19 +163,17 @@ export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, 
           );
         }
 
-        g.add(
-          mesh(
-            patch(course.map((p): P2 => [p.r, p.y]), {
-              start,
-              sweep,
-              steps,
-              normals: course.map((p) => p.n),
-              v: course.map((p) => v + p.s),
-              uRadius,
-            }),
-            m.hullTps,
-          ),
-        );
+        const tiles = patch(course.map((p): P2 => [p.r, p.y]), {
+          start,
+          sweep,
+          steps,
+          normals: course.map((p) => p.n),
+          v: course.map((p) => v + p.s),
+          uRadius,
+        });
+        // The blunt tip is nearly flat. Its tiles are laid out in plan, or they would close up into a star.
+        if (to === total && here < 0.6) layInPlan(tiles, course.map((p) => total - p.s));
+        g.add(mesh(tiles, m.hullTps));
 
         if (trimTop) {
           const p0 = course.at(-1)!;
@@ -200,10 +217,12 @@ export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, 
   // Trim: a tile-black strip along both sides and a closing face at each end.
   const profile: P2[] = [...offsetContour(steel, FACE - 0.004), ...offsetContour(steel, BACK).reverse()];
   const strip = degrees(0.45);
-  g.add(
-    mesh(revolve(profile, { start: start - strip, sweep: strip, segments: 1440 }), m.hullTps),
-    mesh(revolve(profile, { start: start + sweep, sweep: strip, segments: 1440 }), m.hullTps),
-  );
+  const edges = [[ends[0], start, -1], [ends[1], start + sweep, 1]] as const;
+  for (const [end, at, out] of edges) {
+    const outside = end === "lap" ? out > 0 : out < 0;
+    const edge = revolve(profile, { start: outside ? at : at - strip, sweep: strip, segments: 1440 });
+    g.add(end === "cut" ? new Mesh(edge, [m.hullTps, m.cutFace]) : mesh(edge, m.hullTps));
+  }
   const [b0, f0, b1, f1] = [back[0], steel !== whole ? offsetContour(steel, FACE - DEPTH)[0] : face[0], back.at(-1), face.at(-1)];
   if (b0 && f0) g.add(mesh(patch([b0, f0], { start, sweep, steps }), m.hullTps));
   if (b1 && f1) g.add(mesh(patch([f1, b1], { start, sweep, steps }), m.hullTps));

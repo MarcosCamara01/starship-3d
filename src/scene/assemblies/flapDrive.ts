@@ -94,7 +94,8 @@ function buildHull(m: Finishes): Group {
     const [x, z] = hullPoint(Math.PI / 2 + (a * Math.PI) / 180, RADIUS - SKIN - 0.001);
     const hat: XZ[] = [[0.045, 0], [0.024, 0], [0.015, -0.036], [-0.015, -0.036], [-0.024, 0], [-0.045, 0]];
     for (const [y0, y1] of [[-HALF_LENGTH, -1.206], [-1.148, -0.426], [-0.368, 0.414], [0.472, 1.194], [1.252, HALF_LENGTH]] as const) {
-      const s = sectioned(plate(hat, 0.0025, y0, y1), m.stringer, m.cutFace);
+      const cut = y0 === -HALF_LENGTH ? (["y0"] as const) : y1 === HALF_LENGTH ? (["y1"] as const) : [];
+      const s = sectioned(plate(hat, 0.0025, y0, y1, cut), m.stringer, m.cutFace);
       s.position.set(x, 0, z);
       s.rotation.y = Math.PI / 2 + (a * Math.PI) / 180;
       s.scale.x = -1;
@@ -144,7 +145,10 @@ function buildCap(m: Finishes, eye: number, half: number): Group {
     ...arc(eye, Math.PI, 0, 28),
     [0.001, half],
     [0.05, half],
+    // Flat landings for the bolt heads.
+    [0.05, half - 0.042],
     ...arc(eye + 0.05, 0.42, Math.PI - 0.42, 20),
+    [0.05, 0.042 - half],
     [0.05, -half],
     [0.001, -half],
   ].map(([x = 0, z = 0]): XZ => [Math.max(x, 0.001), z]);
@@ -198,14 +202,15 @@ function buildFairing(m: Finishes) {
   const back = new Group();
   const ends = [new Group(), new Group()] as const;
   const crest = Math.PI / 2;
-  const skin = (path: XZ[], y0: number, y1: number) => sectioned(plate(path, 0.01, y0, y1), m.skin, m.cutFace);
+  /** Only the edge at FAIRING_CUT is a section. The rest are the mouth, the crest joint and the feet. */
+  const skin = (path: XZ[], y0: number, y1: number, cut: readonly ("start" | "end")[] = []) => sectioned(plate(path, 0.01, y0, y1, cut), m.skin, m.cutFace);
   const hoop = (from: number, to: number, y: number) =>
     mesh(plate(arc(FAIRING - 0.0105, from, to, 20), 0.045, y - 0.004, y + 0.004), m.sheet);
   for (const side of [-1, 1] as const) {
     const [y0, y1] = side === 1 ? [MOUTH.half, HALF_LENGTH - 0.03] : [-HALF_LENGTH + 0.03, -MOUTH.half];
     front.add(skin(fairingPath("foot", crest), y0, y1), fairingTiles(m, crest, y0, y1));
-    crown.add(skin(fairingPath(crest, FAIRING_CUT), y0, y1));
-    back.add(skin(fairingPath(FAIRING_CUT, "foot"), y0, y1));
+    crown.add(skin(fairingPath(crest, FAIRING_CUT), y0, y1, ["end"]));
+    back.add(skin(fairingPath(FAIRING_CUT, "foot"), y0, y1, ["start"]));
     // Edge frame where the flap comes through.
     const y = side * (MOUTH.half + 0.006);
     front.add(hoop(0.05, crest, y));
@@ -324,7 +329,9 @@ function buildClamp(m: Finishes): Group {
     ...arc(eye, TAU, Math.PI, 28).map(([x, z]): XZ => [Math.min(x, -0.001), z]),
     [-0.001, -0.2],
     [-0.05, -0.2],
+    [-0.05, -0.16],
     ...arc(eye + 0.05, Math.PI + 0.45, TAU - 0.45, 20),
+    [-0.05, 0.16],
     [-0.05, 0.2],
   ];
   g.add(mesh(prism(contour, -LUG / 2, LUG / 2, { bevel: 0.004 }), m.sheet));
@@ -545,7 +552,7 @@ export function createFlapDrive(shared: Materials): Assembly {
 
   const callouts = new Callouts()
     .add("Tiled Windward Hull", hull, [hullX(1.1) + 0.05, -1.45, 1.1])
-    .add("Hinge Fairing", shells.back, [0.1, 1.3, -FAIRING + 0.02])
+    .add("Hinge Fairing", shells.back, [0.233, -1.405, -0.385], { closed: [0.446, 1.075, -0.112] })
     .add("Ribbed Flap Box", flap, [1.225, -0.578, 0.05])
     .add("Hinge Shaft", turning, [0.07, 0.32, 0.078], { closed: null })
     .add("Knuckle Bearing Cap", capBody, [0.03, 0, 0.235], { closed: null })
@@ -553,7 +560,7 @@ export function createFlapDrive(shared: Materials): Assembly {
     .add("Input Planetary Stage", near.parts.input, [0.12, 1.04, -0.13], { closed: null })
     .add("Copper Windings", near.parts.stator, [0.24, 1.27, -0.06], { exploded: [0.2, 1.375, -0.08], closed: null })
     .add("Magnet Rotor", near.parts.rotor, [0.12, 1.34, -0.12], { closed: null })
-    .add("Fixed Ring Gear", near.parts.ring, [0.3, 0.83, 0.06], { closed: null });
+    .add("Fixed Ring Gear", near.parts.ring, [0.313, 0.856, -0.042], { exploded: [0.337, 0.897, 0.127], closed: null });
 
   return {
     root,
@@ -581,8 +588,6 @@ export function createFlapDrive(shared: Materials): Assembly {
       flap.position.x = 1.95 * lift;
       flap.rotation.y = turning.rotation.y = clampBody.rotation.y = flaps;
       lugBalls.rotation.y = flaps * cageRatio(LUG_BEARING);
-      // Sealed in the closed fairing, the units cannot be seen.
-      near.root.visible = far.root.visible = cut > 0 || explode > 0;
       far.update(flaps, cut, 0);
       near.update(-flaps, cut, apart);
       far.root.position.y = 0.45 * apart;

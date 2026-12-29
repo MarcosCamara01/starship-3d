@@ -3,6 +3,7 @@ import type { Messages } from "./en";
 /** Spaces before units are no-break spaces (U+00A0). */
 export const de: Messages = {
   ui: {
+    subtitle: "Ship + Super Heavy · 124,4 m",
     tabs: { exterior: "Außen", interior: "Innen", mechanics: "Mechanik", exploded: "Zerlegt", controls: "Steuerung" },
     vehicles: { stack: "Gesamt", ship: "Schiff", booster: "Booster" },
     compartments: { payload: "Nutzlastbucht", tanks: "Treibstofftanks", engines: "Triebwerksraum" },

@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const es: Messages = {
   ui: {
+    subtitle: "Nave + Super Heavy · 124,4 m",
     tabs: { exterior: "Exterior", interior: "Interior", mechanics: "Mecánica", exploded: "Despiece", controls: "Mandos" },
     vehicles: { stack: "Completo", ship: "Nave", booster: "Propulsor" },
     compartments: { payload: "Bodega de carga", tanks: "Tanques", engines: "Motores" },
@@ -45,7 +46,7 @@ export const es: Messages = {
     hotspots: "Puntos",
     labels: "Rótulos",
     separation: "Separación",
-    gimbalTest: "Orientación",
+    gimbalTest: "Prueba de giro",
     plate: (number) => `Ficha ${number}`,
     openPlate: (number) => `Abrir ficha ${number}`,
     openPlateTitled: (number, title) => `Abrir ficha ${number}, ${title}`,
@@ -260,7 +261,7 @@ export const es: Messages = {
     "Ship Aft Interface": "Interfaz con la nave",
     "Release Clamp": "Mordaza de liberación",
     "Upper Ring": "Anillo superior",
-    "Truss Strut": "Barra de la celosía",
+    "Truss Strut": "Puntal de la celosía",
     "Vent Opening": "Abertura de ventilación",
     "Shield Plate": "Placa de protección",
     "Pressure Dome": "Domo de presión",
@@ -281,7 +282,7 @@ export const es: Messages = {
     "Ship Catch Fitting": "Herraje de captura de la nave",
     "Ship Quick Disconnect": "Desconexión rápida de la nave",
     "Attitude Thrusters": "Propulsores de actitud",
-    "Docking Drogue": "Anclaje de acoplamiento",
+    "Docking Drogue": "Cono de acoplamiento",
     "Propellant Transfer Port": "Puerto de trasvase",
   },
 
@@ -533,7 +534,7 @@ export const es: Messages = {
       ],
     },
     boosterLox: {
-      title: "Tanque de oxígeno del propulsor y bajada",
+      title: "Tanque de oxígeno del propulsor y tubo de bajada",
       summary: "Tanque inferior del Super Heavy, con el tubo de metano a lo largo de su eje.",
       body: [
         "Es el tanque más grande del vehículo. Suministra oxígeno a los 33 motores a través del domo trasero. Un tanque más pequeño, situado en su interior, contiene el oxígeno del encendido de aterrizaje.",

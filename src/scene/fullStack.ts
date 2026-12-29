@@ -34,11 +34,11 @@ export function createFullStack(m: Materials): FullStack {
     return found;
   };
   const ring = find("hotStage").group;
-  const vents = new Plume({ exitRadius: 0.42, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
-  const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.12);
+  const vents = new Plume({ exitRadius: 0.26, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
+  const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.08);
   for (let i = 0; i < TRUSS_BAYS; i++) {
-    const phi = ((i + 0.5) * TAU) / TRUSS_BAYS;
-    const origin = polar(phi, 4.22, SECTION_SPAN.hotStage[0] + 1.05);
+    const phi = (i * TAU) / TRUSS_BAYS;
+    const origin = polar(phi, 4.5, SECTION_SPAN.hotStage[0] + 1.5);
     vents.place(i, new Matrix4().makeRotationY(phi).multiply(outward).setPosition(origin));
   }
   ring.add(vents.group);
@@ -46,7 +46,7 @@ export function createFullStack(m: Materials): FullStack {
 
   return {
     root,
-    anchors: createAnchors(find, ship),
+    anchors: createAnchors(find, ship, booster),
     labels: createLabels(find, ship, booster),
     setSections(visible) {
       stacked = visible.includes("hotStage") && visible.includes("shipAft");

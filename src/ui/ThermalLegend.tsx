@@ -1,7 +1,7 @@
 import { SHIP_SECTIONS } from "../dimensions";
 import { useArchive } from "../store";
 import { resolveView } from "../viewSpec";
-import { useFormats, useOccluder, useText } from "./hooks";
+import { useFormats, useOccluder, usePhone, useText } from "./hooks";
 
 const TICKS = [1400, 1050, 700, 350, 20];
 
@@ -15,7 +15,8 @@ export function ThermalLegend() {
     return stage.kind === "assembly" ? stage.id === "tps" : stage.sections.some((id) => SHIP_SECTIONS.includes(id));
   });
   // The vehicle is slender and clears the card; the wide tile stack has to make room.
-  const occluder = useOccluder(useArchive((s) => s.part !== null) ? "left" : undefined);
+  const beside = usePhone() ? "top" : "left";
+  const occluder = useOccluder(useArchive((s) => s.part !== null) ? beside : undefined);
   if (!shown) return null;
   return (
     <figure className="card legend" aria-label={ui.surfaceTemperatureRange} {...occluder}>

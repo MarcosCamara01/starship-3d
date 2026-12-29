@@ -91,6 +91,7 @@ export function enginesInView(s: ArchiveState, { ship, centerOnly }: ReturnType<
   }
   const booster = pose.boosterPlume ? GROUP_ENGINES[centerOnly ? "center" : s.engineGroup] : 0;
   const { seaLevel, vacuum } = SHIP_ENGINES;
+  if (ship && s.part?.id === "rvac") return { count: vacuum.count, thrust: vacuum.count * VACUUM };
   return {
     count: booster + (ship ? seaLevel.count + vacuum.count : 0),
     thrust: booster + (ship ? seaLevel.count * SEA_LEVEL_IN_VACUUM + vacuum.count * VACUUM : 0),

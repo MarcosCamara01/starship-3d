@@ -477,15 +477,21 @@ export class Viewer {
     }
     const anchor = camera.kind === "part" ? this.vehicle.anchors.find((a) => a.part === camera.part) : undefined;
     if (!anchor || camera.kind !== "part") return { box: whole, azimuth: 76, elevation: 6 };
-    const centre = anchor.local.clone().applyMatrix4(anchor.object.matrixWorld);
+    const open = camera.cut || this.view.pose.explode > 0.4;
+    const local = open && anchor.openLocal ? anchor.openLocal : anchor.local;
+    const centre = local.clone().applyMatrix4(anchor.object.matrixWorld);
+    const interior = anchor.interior !== false;
     // A section is about what lies behind the skin, so aim at the vehicle axis.
-    if (camera.cut) centre.setX(0).setZ(0);
+    if (camera.cut && interior) centre.setX(0).setZ(0);
     const reach = new Vector3().setScalar(anchor.radius);
     const natural = MathUtils.radToDeg(Math.atan2(anchor.normal.x, anchor.normal.z));
     return {
       box: new Box3(centre.clone().sub(reach), centre.add(reach)),
-      azimuth: camera.cut ? 180 - 24 : natural + 24,
-      elevation: 10,
+      azimuth: camera.cut && interior ? 180 - 24 : (anchor.contextView?.azimuth ?? natural + 24),
+      elevation:
+        open && anchor.contextView?.cutElevation !== undefined
+          ? anchor.contextView.cutElevation
+          : (anchor.contextView?.elevation ?? 10),
     };
   }
 
@@ -687,7 +693,10 @@ export class Viewer {
         Object.assign(this.shadowed, frame);
       }
     }
-    const plume = Math.max(frame.shipPlume, frame.boosterPlume, this.view.stage.kind === "assembly" ? frame.power : 0);
+    const hasAssemblyPlume =
+      this.view.stage.kind === "assembly" &&
+      (this.view.stage.id === "raptor3" || this.view.stage.id === "rvac" || this.view.stage.id === "cluster");
+    const plume = Math.max(frame.shipPlume, frame.boosterPlume, hasAssemblyPlume ? frame.power : 0);
     this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
     this.renderer.render(this.scene, this.camera);
 
@@ -708,7 +717,8 @@ export class Viewer {
     const live = stage.kind === "assembly" ? this.assembly(stage.id) : this.vehicle;
     this.labels.show(labels && part ? live.labels : null, messagesFor(locale).labels);
     this.easing = this.labels.update(dt, camera, width, height, free);
-    this.hotspots.update(hotspots && !part && stage.kind === "vehicle", camera, width, height, free);
+    const open = this.simulation.frame.cut > 0.5 || this.simulation.frame.explode > 0.4;
+    this.hotspots.update(hotspots && !part && stage.kind === "vehicle", camera, width, height, free, open);
   }
 }
 

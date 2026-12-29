@@ -1,4 +1,4 @@
-import { CircleGeometry, Group, TorusGeometry, Vector3, type Material, type Object3D } from "three";
+import { BufferGeometry, CircleGeometry, Group, TorusGeometry, Vector3, type Material, type Object3D } from "three";
 import { RAPTOR } from "../../dimensions";
 import { mesh, pipe, polar, rod, type P2 } from "../kit";
 import type { Materials } from "../materials";
@@ -66,16 +66,45 @@ const group = (...children: Object3D[]) => {
   return g;
 };
 
-/** Mouth of a side pipe seen from inside a casing. */
-function port(phi: number, at: number, y: number, radius: number, rim: Material, dark: Material): Group {
+/** Mouth of a side pipe seen from inside a casing, bent to the casing wall. */
+export function port(phi: number, at: number, y: number, radius: number, rim: Material, dark: Material): Group {
   const g = new Group();
-  const ringMesh = mesh(new TorusGeometry(radius, radius * 0.09, 8, 36), rim);
-  const hole = mesh(new CircleGeometry(radius, 36), dark);
-  hole.position.z = 0.001;
+  const project = (geometry: BufferGeometry, inset = 0) => {
+    const pos = geometry.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const dz = at - Math.sqrt(Math.max(1e-6, at * at - x * x));
+      pos.setZ(i, z + dz + inset);
+    }
+    pos.needsUpdate = true;
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+  const ringMesh = mesh(project(new TorusGeometry(radius, radius * 0.09, 8, 36)), rim);
+  const hole = mesh(project(new CircleGeometry(radius, 36), 0.0008), dark);
   g.add(ringMesh, hole);
   g.position.copy(polar(phi, at, y));
   g.lookAt(0, y, 0);
   return g;
+}
+
+/** Inside of an open pipe. The casts are single-sided, so the triangles are turned inwards. */
+function pipeBore(points: readonly Vector3[], radius: number, material: Material, segments = 48, radial = 24) {
+  const inner = pipe(points, radius, material, segments, radial);
+  const { index } = inner.geometry;
+  if (index) {
+    for (let i = 0; i < index.count; i += 3) {
+      const b = index.getX(i + 1);
+      index.setX(i + 1, index.getX(i + 2));
+      index.setX(i + 2, b);
+    }
+    index.needsUpdate = true;
+  }
+  const normal = inner.geometry.getAttribute("normal");
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  normal.needsUpdate = true;
+  return inner;
 }
 
 const elementRings = (from: number, to: number, pitch: number) =>
@@ -113,7 +142,11 @@ export function loxPowerhead({ m, e, foundry: f, openings, spread, steerable }: 
       if (inSector(LOX_INLET_PHI, s, 0.2)) {
         const path = loxInletPath();
         const end = path[4] ?? new Vector3();
-        g.add(pipe(path, 0.062, e.casing, 48, 28), port(LOX_INLET_PHI, 0.1205, -0.247, 0.046, m.loxLine, e.shadowGap));
+        g.add(
+          pipe(path, 0.062, e.casing, 48, 28),
+          pipeBore(path, 0.05, e.shadowGap, 48, 24),
+          port(LOX_INLET_PHI, 0.1215, -0.247, 0.046, m.loxLine, e.shadowGap),
+        );
         const flange = shell([[0.082, -0.013], [0.082, -0.031]], [[0.05, -0.013], [0.05, -0.031]], FULL, plain(e.ground), 48);
         flange.position.set(end.x, 0, end.z);
         const bolts = boltRing(12, 0.073, 0.0048, -0.031, m.bolt, FULL, { up: -1 });
@@ -148,7 +181,7 @@ export function loxPowerhead({ m, e, foundry: f, openings, spread, steerable }: 
     ),
   );
   const frontOrbit = f.cast(front.orbit);
-  const rotor = group(spin, frontOrbit, f.cast(front.outer()));
+  const rotor = group(spin, frontOrbit, openings.add(INNER_CUT, (s) => front.outer(s)));
 
   const rear = ballBearing({ y: -0.805, bore: 0.0302, outside: 0.0525, width: 0.026 }, m.bearing, m.bearing, m.brass);
   const rearInner = f.cast(rear.inner);
@@ -189,11 +222,11 @@ export function loxPowerhead({ m, e, foundry: f, openings, spread, steerable }: 
     CASING_CUT,
     (s) => {
       const inner = fillet([
-        [0.219, -0.501],
+        [0.219, -0.5001],
         [0.21, -0.53, 0.02],
         [0.2, -0.57, 0.02],
         [0.189, -0.592, 0.01],
-        [0.189, -0.984],
+        [0.189, -0.9849],
       ]);
       const g = group(
         shell(loxPreburnerOuter(), inner, s, { skin: e.casing, wet: e.hotWall, cap: m.cutFace }),
@@ -280,6 +313,7 @@ export function ch4Powerhead({ m, e, foundry: f, openings, spread }: BuildContex
     group(
       shell([[0.092, -0.402], [0.092, -0.4195]], [[0.066, -0.402], [0.066, -0.4195]], FULL, plain(e.ground), 56),
       pipe(feed, 0.066, e.casing, 48, 28),
+      pipeBore(feed, 0.056, e.shadowGap, 48, 24),
       lipFlange,
     ),
   );
@@ -327,7 +361,7 @@ export function ch4Powerhead({ m, e, foundry: f, openings, spread }: BuildContex
     ),
   );
   const frontOrbit = f.cast(front.orbit);
-  const secondStage = group(second, frontOrbit, f.cast(front.outer()));
+  const secondStage = group(second, frontOrbit, openings.add(CH4_INNER_CUT, (s) => front.outer(s)));
 
   const coreOuter = fillet([
     [0.0464, -0.72],
@@ -347,12 +381,12 @@ export function ch4Powerhead({ m, e, foundry: f, openings, spread }: BuildContex
   const preburner = openings.add(
     CH4_CASING_CUT,
     (s) => {
-      const inner = fillet([[0.122, -0.766], [0.119, -0.785, 0.01], [0.1105, -0.803, 0.01], [0.1105, -1.126]]);
+      const inner = fillet([[0.122, -0.7651], [0.119, -0.785, 0.01], [0.1105, -0.803, 0.01], [0.1105, -1.126]]);
       const g = group(
         shell(ch4PreburnerOuter(), inner, s, { skin: e.casing, wet: e.hotWall, cap: m.cutFace }, 80),
         weld(0.148, -1.1265, e.ground, s),
       );
-      if (inSector(Math.PI * 1.5, s)) g.add(port(Math.PI * 1.5, 0.1085, -1.05, 0.037, e.casing, e.shadowGap));
+      if (inSector(Math.PI * 1.5, s)) g.add(port(Math.PI * 1.5, 0.11, -1.05, 0.037, e.casing, e.shadowGap));
       return g;
     },
     halves,
@@ -375,8 +409,8 @@ export function ch4Powerhead({ m, e, foundry: f, openings, spread }: BuildContex
   const rearInner = f.cast(rear.inner);
   const rearOrbit = f.cast(rear.orbit);
   const endInner = fillet([
-    [0.148, -1.127],
-    [0.1095, -1.127],
+    [0.148, -1.1261],
+    [0.1095, -1.1261],
     [0.066, -1.108, 0.02],
     [0.054, -1.058],
     [0.0447, -1.058],

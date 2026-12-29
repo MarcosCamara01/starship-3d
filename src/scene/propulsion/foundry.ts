@@ -81,6 +81,7 @@ export class Foundry {
   protected takes(source: Material): boolean {
     if (this.own.includes(source)) return false;
     if (!(source instanceof MeshStandardMaterial)) throw new Error("The foundry only takes standard materials");
+    if (source.map !== null) return false;
     return true;
   }
 

@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const pt: Messages = {
   ui: {
+    subtitle: "Nave + Super Heavy · 124,4 m",
     tabs: { exterior: "Exterior", interior: "Interior", mechanics: "Mecânica", exploded: "Explodida", controls: "Comandos" },
     vehicles: { stack: "Completo", ship: "Nave", booster: "Propulsor" },
     compartments: { payload: "Baia de carga", tanks: "Tanques", engines: "Motores" },

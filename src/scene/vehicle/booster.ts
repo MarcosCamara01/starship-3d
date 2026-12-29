@@ -1,13 +1,15 @@
-import { BoxGeometry, BufferGeometry, Group, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Material } from "three";
-import { BOOSTER_ENGINES, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, SECTION_SPAN, VEHICLE_WEDGE } from "../../dimensions";
-import type { SectionId, SimFrame } from "../../types";
-import { boltCircle, domeContour, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
+import { BoxGeometry, CylinderGeometry, Group, Matrix4, Path, Quaternion, Shape, ShapeGeometry, TorusGeometry, Vector3, type Material } from "three";
+import { BOOSTER_ENGINES, DOME_HEIGHT, DOWNCOMER_NECK, DOWNCOMER_RADIUS, LOX_FLOOR as FLOOR, RADIUS, RAPTOR, RING_HEIGHT, SECTION_SPAN, VEHICLE_WEDGE } from "../../dimensions";
+import type { EngineGroup, SectionId, SimFrame } from "../../types";
+import { boltCircle, domeContour, engineMatrix, Instances, merge, mesh, pipe, polar, revolve, ring, rod, TAU, wall, type P2 } from "../kit";
 import { CATCH_DROP, catchPoint, FIN_INSET, gridFinParts } from "../gridFin";
 import type { Materials } from "../materials";
 import { Plume } from "../plume";
+import { ch4InletPath, loxInletPath, TVC_BRACKET, TVC_PHI } from "../propulsion/profiles";
+import { CLEVIS } from "../propulsion/thrustVector";
 import { raptorExterior } from "../raptorExterior";
 import { DOME_PLAN } from "../textures";
-import { EngineBank, seats } from "./engines";
+import { seats } from "./engines";
 import { degrees, domePoint, INNER_RADIUS, Section, type CoverStation } from "./section";
 import { bar, loft, onHull } from "./shapes";
 
@@ -82,56 +84,111 @@ function chine(section: Section, phi: number, crest: number): void {
     section.at(phi, g, section.m.chineSteel, "outside");
   }
   if (crest > top) return;
-  // Vent hatch near the head of the ramp.
-  const hatch = [0.42, 0.24].map((t) => {
-    const h = depth * t;
-    const across = [-0.2, 0.2] as const;
-    return { polygon: [[across[0], h], [across[0], h + 0.012], [across[1], h + 0.012], [across[1], h]] satisfies P2[], map: onHull(phi, RADIUS, crest - ramp * t) };
+  // Vent hatch on the ramp at the top of the chine.
+  const rampH = (t: number) => 0.02 + (depth - 0.02) * t;
+  const bezel = [0.34, 0.1].map((t) => {
+    const h = rampH(t);
+    return {
+      polygon: [[-0.21, h - 0.008], [-0.21, h + 0.008], [0.21, h + 0.008], [0.21, h - 0.008]] satisfies P2[],
+      map: onHull(phi, RADIUS, crest - ramp * t),
+    };
   });
-  section.at(phi, loft(hatch), section.m.castDark, "outside");
+  const ventFace = [0.31, 0.13].map((t) => {
+    const h = rampH(t);
+    return {
+      polygon: [[-0.17, h - 0.004], [-0.17, h + 0.011], [0.17, h + 0.011], [0.17, h - 0.004]] satisfies P2[],
+      map: onHull(phi, RADIUS, crest - ramp * t),
+    };
+  });
+  section.at(phi, loft(bezel), section.m.machined, "outside");
+  section.at(phi, loft(ventFace), section.m.castDark, "outside");
 }
 
-/** Stencil strokes of the booster number, in units of the letter height: polylines on a 0.6 wide cell. */
-const arcOf = (x: number, y: number, rx: number, ry: number, from: number, to: number): P2[] =>
-  Array.from({ length: 13 }, (_, i): P2 => {
-    const a = degrees(from + ((to - from) * i) / 12);
-    return [x + Math.cos(a) * rx, y + Math.sin(a) * ry];
-  });
-const GLYPHS: Record<string, readonly P2[][]> = {
-  B: [
-    [[0.07, 0], [0.07, 1]],
-    [[0.07, 0.93], [0.3, 0.93], ...arcOf(0.3, 0.725, 0.19, 0.205, 90, -90), [0.07, 0.52]],
-    [[0.07, 0.52], [0.3, 0.52], ...arcOf(0.3, 0.295, 0.22, 0.225, 90, -90), [0.07, 0.07]],
-  ],
-  "2": [[...arcOf(0.29, 0.71, 0.21, 0.22, 170, -30), [0.08, 0.07], [0.54, 0.07]]],
-  "3": [
-    [...arcOf(0.28, 0.72, 0.2, 0.21, 165, -90), [0.2, 0.51]],
-    [[0.2, 0.51], ...arcOf(0.28, 0.29, 0.22, 0.22, 90, -165)],
-  ],
-};
+/** Stencil letters, one unit tall. */
+function glyphShape(letter: string): Shape | null {
+  const s = new Shape();
+  if (letter === "B") {
+    s.moveTo(0.04, 0);
+    s.lineTo(0.165, 0);
+    s.lineTo(0.29, 0);
+    s.absarc(0.29, 0.295, 0.295, -Math.PI / 2, degrees(51.55), false);
+    s.absarc(0.29, 0.7275, 0.2725, degrees(-47.69), Math.PI / 2, false);
+    s.lineTo(0.165, 1);
+    s.lineTo(0.04, 1);
+    s.closePath();
+    const upper = new Path();
+    upper.moveTo(0.175, 0.865);
+    upper.lineTo(0.29, 0.865);
+    upper.absarc(0.29, 0.7275, 0.1375, Math.PI / 2, -Math.PI / 2, true);
+    upper.lineTo(0.175, 0.59);
+    upper.closePath();
+    const lower = new Path();
+    lower.moveTo(0.175, 0.455);
+    lower.lineTo(0.29, 0.455);
+    lower.absarc(0.29, 0.295, 0.16, Math.PI / 2, -Math.PI / 2, true);
+    lower.lineTo(0.175, 0.135);
+    lower.closePath();
+    s.holes.push(upper, lower);
+    return s;
+  }
+  if (letter === "2") {
+    const tanAngle = degrees(-36.11);
+    const leftOut = degrees(185);
+    const leftIn = degrees(190);
+    s.moveTo(0.03, 0);
+    s.lineTo(0.305, 0);
+    s.lineTo(0.58, 0);
+    s.lineTo(0.58, 0.135);
+    s.lineTo(0.395, 0.135);
+    s.lineTo(0.215, 0.135);
+    s.lineTo(0.305 + 0.275 * Math.cos(tanAngle), 0.725 + 0.275 * Math.sin(tanAngle));
+    s.absarc(0.305, 0.725, 0.275, tanAngle, leftOut, false);
+    s.lineTo(0.305 + 0.14 * Math.cos(leftIn), 0.725 + 0.14 * Math.sin(leftIn));
+    s.absarc(0.305, 0.725, 0.14, leftIn, tanAngle, true);
+    s.lineTo(0.03, 0.1105);
+    s.closePath();
+    return s;
+  }
+  if (letter === "3") {
+    const lowerStart = degrees(-175);
+    const upperEnd = degrees(175);
+    s.absarc(0.3, 0.295, 0.295, lowerStart, degrees(51.55), false);
+    s.absarc(0.3, 0.7275, 0.2725, degrees(-47.69), upperEnd, false);
+    s.lineTo(0.3 + 0.1375 * Math.cos(upperEnd), 0.7275 + 0.1375 * Math.sin(upperEnd));
+    s.absarc(0.3, 0.7275, 0.1375, upperEnd, -Math.PI / 2, true);
+    s.lineTo(0.22, 0.59);
+    s.lineTo(0.22, 0.455);
+    s.lineTo(0.3, 0.455);
+    s.absarc(0.3, 0.295, 0.16, Math.PI / 2, lowerStart, true);
+    s.closePath();
+    return s;
+  }
+  return null;
+}
 
-/** Painted text on the hull, as flat ribbons a centimetre proud of the skin. */
+/** Painted text, wrapped onto the hull. */
 function stencil(section: Section, text: string, phi: number, y: number, height: number, material: Material): void {
   const pitch = 0.72;
-  const half = 0.082;
+  const r = RADIUS + 0.005;
   const g = new Group();
   [...text].forEach((letter, n) => {
+    const shape = glyphShape(letter);
+    if (!shape) return;
     const left = (n - text.length / 2) * pitch + 0.06;
-    for (const stroke of GLYPHS[letter] ?? []) {
-      const sides = stroke.map(([x, v], i) => {
-        const [x0, v0] = stroke[Math.max(0, i - 1)] ?? [x, v];
-        const [x1, v1] = stroke[Math.min(stroke.length - 1, i + 1)] ?? [x, v];
-        const l = Math.hypot(x1 - x0, v1 - v0) || 1;
-        return [-half, half].map((d) => polar(phi + ((left + x - (d * (v1 - v0)) / l) * height) / RADIUS, RADIUS + 0.01, y + (v - 0.5 + (d * (x1 - x0)) / l) * height));
-      });
-      const points = sides.flatMap(([a, b], i) => {
-        const [c, d] = sides[i + 1] ?? [];
-        return a && b && c && d ? [a, d, b, a, c, d] : [];
-      });
-      g.add(mesh(new BufferGeometry().setFromPoints(points), material));
+    const geo = new ShapeGeometry(shape, 24);
+    const pos = geo.getAttribute("position");
+    const norm = geo.getAttribute("normal");
+    for (let i = 0; i < pos.count; i++) {
+      const a = phi + ((left + pos.getX(i)) * height) / r;
+      const py = y + (pos.getY(i) - 0.5) * height;
+      const p = polar(a, r, py);
+      pos.setXYZ(i, p.x, p.y, p.z);
+      norm.setXYZ(i, Math.sin(a), 0, Math.cos(a));
     }
+    pos.needsUpdate = true;
+    norm.needsUpdate = true;
+    g.add(mesh(geo, material));
   });
-  g.traverse((o) => o instanceof Mesh && o.geometry.computeVertexNormals());
   section.at(phi, g, material, "outside");
 }
 
@@ -214,11 +271,12 @@ function aft(m: Materials): Section {
     });
   const bodyRows = [...baseRows, upCross].sort((a, b) => a - b).filter((y, i, arr) => i === 0 || y - arr[i - 1]! > 1e-4);
   s.at(NUMBER.phi, loft(apronSlice(bodyRows, apronSplit, Infinity, 12)), m.charcoal, "outside");
-  const panelRows = [...baseRows.filter((y) => y < upCross - 0.01), Math.max(0.01, upCross - 0.005)];
+  const panelRows = [...baseRows.filter((y) => y < upCross - 0.01), Math.max(0.01, upCross - 0.0005)];
   if (panelRows.length >= 2) {
     s.at(VEHICLE_WEDGE.center, loft(apronSlice(panelRows, -Infinity, apronSplit, 4)), m.charcoal, "outside");
   }
-  s.frames(bottom + 0.3, 3.1, 0.035, 0.61);
+  // The lowest frame clears the powerheads and the oxygen collars.
+  s.frames(2.85, 3.05, 0.035, 0.59);
   s.frames(3.9, top - 0.2, 0.15, 0.915);
 
   // Quick disconnects for the launch mount. V3 loads oxygen and methane through separate plates.
@@ -258,27 +316,40 @@ function aft(m: Materials): Section {
   torus(2.3, 0.1, mainY);
   torus(3.68, 0.12, mainY + 0.16);
   const leg = (points: Vector3[], radius: number) => out.add(pipe(points, radius, m.ch4Line, 14, 12));
+  for (let i = 0; i < center.count; i++) {
+    const phi = (i / center.count) * TAU;
+    leg([polar(phi, 0.56, mainY), polar(phi, 0.68, 3.86), polar(phi, 0.46, 3.6), polar(phi, center.radius - 0.4, PUCK.bottom + 0.05)], 0.062);
+  }
   for (let i = 0; i < inner.count; i++) {
     const phi = (i / inner.count) * TAU;
     leg([polar(phi, 0.55, mainY), polar(phi, 1.4, mainY), polar(phi, 2.25, mainY)], 0.075);
-    leg([polar(phi, 1.98, PUCK.bottom + 0.05), polar(phi, 1.98, 3.86), polar(phi, 2.2, mainY)], 0.065);
+    leg([polar(phi, inner.radius - 0.4, PUCK.bottom + 0.05), polar(phi, inner.radius - 0.4, 3.86), polar(phi, 2.2, mainY)], 0.065);
     leg([polar(phi, 2.36, mainY), polar(phi, 3, mainY + 0.06), polar(phi, 3.6, mainY + 0.16)], 0.075);
   }
   for (let i = 0; i < outer.count; i++) {
     const phi = (i / outer.count) * TAU;
-    leg([polar(phi, 3.68, mainY + 0.1), polar(phi, 3.67, 3.95), polar(phi, 3.67, PUCK.bottom + 0.05)], 0.065);
+    leg([polar(phi, 3.68, mainY + 0.1), polar(phi, outer.radius - 0.4, 3.95), polar(phi, outer.radius - 0.4, PUCK.bottom + 0.05)], 0.065);
     // LOX comes straight down from the tank floor above.
     out.add(rod(polar(phi, 4.02, PUCK.bottom + 0.05), polar(phi, 4.02, 5.12), 0.085, m.loxLine, 16));
     out.add(mesh(revolve(ring(0.08, 0.13, 0, 0.06), { segments: 20 }), m.machined, polar(phi, 4.02, 4.9)));
   }
 
+  const yAxis = new Vector3(0, 1, 0);
+  const ch4Port = (ch4InletPath().at(-1) ?? new Vector3()).clone().setY(0);
+  const loxPort = (loxInletPath().at(-1) ?? new Vector3()).clone().setY(0);
   for (const { count, radius } of [center, inner, outer]) {
     for (let i = 0; i < count; i++) {
       const phi = (i / count) * TAU;
+      const yaw = phi + Math.PI / 2;
+      const enginePos = polar(phi, radius);
       const mount = revolve([[0, gimbalY + 0.012], [0.09, gimbalY + 0.012], [0.21, PUCK.bottom + 0.004], [0, PUCK.bottom + 0.004]], { segments: 24 });
-      out.add(mesh(mount, m.machined, polar(phi, radius)));
-      const bellows = revolve(ring(0.05, 0.082, gimbalY + 0.12, PUCK.bottom + 0.004), { segments: 18 });
-      out.add(mesh(bellows, m.ch4Line, polar(phi, radius - 0.33)));
+      out.add(mesh(mount, m.machined, enginePos));
+      const ch4World = ch4Port.clone().applyAxisAngle(yAxis, yaw).add(enginePos);
+      const ch4Bellows = revolve(ring(0.052, 0.078, gimbalY - 0.015, PUCK.bottom + 0.005), { segments: 18 });
+      out.add(mesh(ch4Bellows, m.ch4Line, ch4World));
+      const loxWorld = loxPort.clone().applyAxisAngle(yAxis, yaw).add(enginePos);
+      const loxBellows = revolve(ring(0.048, 0.074, gimbalY - 0.015, PUCK.bottom + 0.005), { segments: 18 });
+      out.add(mesh(loxBellows, m.loxLine, loxWorld));
     }
   }
   return s;
@@ -289,7 +360,15 @@ function lox(m: Materials): Section {
   const [bottom, top] = SECTION_SPAN.boosterLox;
   s.barrel();
   s.dome(LOX_FLOOR, -1);
-  s.dome(top, 1);
+  // The common dome is open in the middle, where the downcomer drains the methane tank.
+  const domeR = INNER_RADIUS - 0.01;
+  const openAngle = Math.acos(DOWNCOMER / domeR);
+  const commonDome: P2[] = Array.from({ length: 24 }, (_, i): P2 => {
+    const a = (i / 23) * openAngle;
+    return [domeR * Math.cos(a), top + DOME_HEIGHT * Math.sin(a)];
+  });
+  s.internalShell(wall(commonDome, 0.06), m.steel);
+  s.arc(ring(domeR - 0.12, domeR, top - 0.17, top - 0.01), m.stringer);
   s.frames(LOX_FLOOR + 0.4, top - 0.4);
   s.stringers(48, LOX_FLOOR + 0.25, top - 0.25, "inside");
   for (let y = 11.5; y < top - 2; y += 3.66) s.baffle(y, 0.8);
@@ -329,7 +408,7 @@ function lox(m: Materials): Section {
   const [mouth, foot] = DOWNCOMER_NECK[3];
   const { inside } = s;
   const tube = (profile: readonly P2[], material = m.ch4Line) => inside.add(mesh(revolve(profile, { segments: 56 }), material));
-  tube(wall([...neck.map(([r, y]): P2 => [r, y]), [DOWNCOMER, top + 1.86]], 0.04));
+  tube(wall([...neck.map(([r, y]): P2 => [r, y]), [DOWNCOMER, domePoint(top, 1, 0, DOWNCOMER).y]], 0.04));
   const collar = domePoint(top, 1, 0, DOWNCOMER + 0.42, -0.07).y;
   tube([[DOWNCOMER, collar - 0.42], [DOWNCOMER + 0.02, collar - 0.42], [DOWNCOMER + 0.42, collar], [DOWNCOMER + 0.36, collar + 0.03], [DOWNCOMER, collar - 0.3]], m.machined);
   tube(ring(mouth, mouth + 0.12, foot + 0.02, foot + 0.08), m.machined);
@@ -355,8 +434,8 @@ function lox(m: Materials): Section {
   s.internalShell(ring(DOWNCOMER, DOWNCOMER + 0.16, roof, roof + 0.07), m.machined);
   // Their inner edge follows the neck of the methane tube, their outer edge the wall of the reservoir.
   s.vanes(LOX_FLOOR, mouth - 0.01, 2.42, [[2.42, 4.86], [2.2, 5.06], [DOWNCOMER - 0.01, 5.06], ...DOWNCOMER_NECK.map(([r, y]): P2 => [r - 0.01, y])]);
-  s.line(degrees(20), 3.23, domePoint(LOX_FLOOR, -1, 0, 3.23).y, top + 1.2, 0.06, m.loxLine, false);
-  s.line(degrees(250), 3.2, domePoint(LOX_FLOOR, -1, 0, 3.2).y, top + 1.2, 0.045, m.machined, false);
+  s.line(degrees(20), 3.23, domePoint(LOX_FLOOR, -1, 0, 3.23).y, domePoint(top, 1, 0, 3.23, -0.03).y, 0.06, m.loxLine, false);
+  s.line(degrees(250), 3.2, domePoint(LOX_FLOOR, -1, 0, 3.2).y, domePoint(top, 1, 0, 3.2, -0.03).y, 0.045, m.machined, false);
   return s;
 }
 
@@ -372,11 +451,14 @@ function ch4(m: Materials): Section {
   const [bottom, top] = SECTION_SPAN.boosterCh4;
   s.barrel();
   s.frames(bottom + 0.4, top - 0.4);
-  s.stringers(48, bottom + 0.25, top, "inside");
+  const topFrame = Math.floor((top - 0.4) / RING_HEIGHT) * RING_HEIGHT;
+  // Stringers under the fin drives end at the top frame. The others run on into the section above.
+  s.stringers(48, bottom + 0.25, top, "inside", (phi) => near(phi, FIN_AZIMUTHS, 0.28));
+  s.stringers(48, bottom + 0.25, topFrame, "inside", (phi) => !near(phi, FIN_AZIMUTHS, 0.28));
   for (let y = 49.5; y < top; y += 4) s.baffle(y, 0.8);
   s.raceway(RACEWAY, bottom, top);
   s.cover(CONDUIT.phi, CONDUIT.line);
-  for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom + 1.6, top, radius, m[material], false);
+  for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, domePoint(bottom, 1, 0, r, -0.01).y, top, radius, m[material], false);
   return s;
 }
 
@@ -394,14 +476,21 @@ function finDrive(m: Materials): Group {
   g.add(mesh(revolve([[0, 0.3], [0.2, 0.3], [0.2, 0.98], [0.15, 1.06], [0, 1.06]], { segments: 32 }), m.machined, [3.16, 0, 0]));
   g.add(mesh(revolve(ring(0.19, 0.23, 0.6, 0.66), { segments: 32 }), m.stringer, [3.16, 0, 0]));
   // Radial V braces take the load of the fin into the wall, above and below the drum.
-  for (const z of [-1, 1]) {
+  const padR = INNER_RADIUS - 0.03;
+  const rodR = INNER_RADIUS - 0.045;
+  for (const side of [-1, 1]) {
+    const alpha = Math.atan2(side * 0.95, INNER_RADIUS);
+    const [cosA, sinA] = [Math.cos(alpha), Math.sin(alpha)];
     for (const y of [-1, 1]) {
-      const node = new Vector3(3.05, y * 0.4, z * 0.4);
-      g.add(rod(node, new Vector3(4.18, y * 1.5, z * 0.95), 0.065, m.stringer, 14));
-      g.add(rod(new Vector3(3.62, y * 0.42, z * 0.4), new Vector3(4.18, y * 1.5, z * 0.95), 0.055, m.stringer, 14));
-      g.add(mesh(new BoxGeometry(0.1, 0.36, 0.3), m.titanium, [4.23, y * 1.5, z * 0.95]));
+      const node = new Vector3(3.05, y * 0.4, side * 0.4);
+      const seat = new Vector3(cosA * rodR, y * 1.5, sinA * rodR);
+      g.add(rod(node, seat, 0.065, m.stringer, 14));
+      g.add(rod(new Vector3(3.62, y * 0.42, side * 0.4), seat, 0.055, m.stringer, 14));
+      const pad = mesh(new BoxGeometry(0.08, 0.36, 0.3), m.titanium, [cosA * padR, y * 1.5, sinA * padR]);
+      pad.rotation.y = -alpha;
+      g.add(pad);
     }
-    g.add(mesh(new BoxGeometry(0.72, 0.1, 0.1), m.stringer, [3.34, 0, z * 0.57]));
+    g.add(mesh(new BoxGeometry(0.72, 0.1, 0.1), m.stringer, [3.34, 0, side * 0.57]));
   }
   return g;
 }
@@ -446,18 +535,25 @@ function forward(m: Materials): Section {
     s.at(phi, drive);
   }
 
-  // Forged lugs of the truss feet: a dark block at the joint with two prongs down the barrel.
+  // Forged lugs of the truss feet: a dark block with two prongs down the barrel.
   for (let i = 0; i < TRUSS_BAYS; i++) {
     const phi = (i / TRUSS_BAYS) * TAU;
-    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.42, top - 0.01, 0.3, 0.09), m.gridFin, "outside");
+    s.at(phi, bar(phi, RADIUS - 0.005, top - 0.42, top, 0.3, 0.095), m.gridFin, "outside");
     for (const x of [-0.11, 0.11]) {
       const prong = loft([[top - 0.98, 0.03], [top - 0.42, 0.09]].map(([y = 0, h = 0]) => ({ polygon: [[x - 0.04, -0.01], [x - 0.04, h], [x + 0.04, h], [x + 0.04, -0.01]] satisfies P2[], map: onHull(phi, RADIUS, y) })));
       s.at(phi, prong, m.gridFin, "outside");
     }
   }
-  for (const { phi, r, radius, material } of TANK_LINES) s.line(phi, r, bottom, top + 1.2, radius, m[material], false);
-  const vent = domePoint(top, 1, 0, 1.2, 0.02);
-  s.inside.add(mesh(revolve([[0, -0.3], [0.42, -0.3], [0.42, -0.02], [0, -0.02]], { segments: 36 }), m.machined, vent));
+  for (const { phi, r, radius, material } of TANK_LINES) {
+    s.line(phi, r, bottom, domePoint(top, 1, 0, r + radius * 1.32, -0.035).y, radius, m[material], false);
+  }
+  const ventTop = domePoint(top, 1, 0, 1.2 + 0.42, -0.08).y;
+  const ventNeckTop = domePoint(top, 1, 0, 1.2 + 0.14, -0.025).y;
+  const ventProfile: P2[] = [
+    [0, ventTop - 0.28], [0.42, ventTop - 0.28], [0.42, ventTop],
+    [0.14, ventTop], [0.14, ventNeckTop], [0, ventNeckTop],
+  ];
+  s.inside.add(mesh(revolve(ventProfile, { segments: 36 }), m.machined, polar(0, 1.2, 0)));
   return s;
 }
 
@@ -466,9 +562,9 @@ function hotStage(m: Materials): Section {
   const [bottom, top] = SECTION_SPAN.hotStage;
   s.solid(ring(4.452, RADIUS, bottom, bottom + 0.1));
   s.solid(ring(4.3, RADIUS, top - 0.24, top));
-  // Loose steel cover over the methane dome. It takes the blast of six ship engines.
-  const shield: P2[] = domeContour(4.448, bottom + 0.03, 2.13, 30);
-  const cover = s.solid(wall(shield, 0.05), m.blastDome);
+  // Loose steel cover over the methane dome, with an air gap between them.
+  const shield: P2[] = domeContour(4.49, bottom + 0.1, 2.0, 30);
+  const cover = s.solid(wall(shield, 0.03), m.blastDome);
   for (const { geometry } of [cover.body, cover.wedge]) {
     const position = geometry.getAttribute("position");
     const uv = geometry.getAttribute("uv");
@@ -483,8 +579,8 @@ function hotStage(m: Materials): Section {
     const foot = i * pitch;
     const clevis = new Group();
     clevis.rotation.y = foot;
-    for (const x of [-0.13, 0.13]) clevis.add(mesh(new BoxGeometry(0.05, 0.3, 0.17), m.gridFin, [x, bottom + 0.14, RADIUS + 0.03]));
-    clevis.add(mesh(revolve(ring(0, 0.04, -0.19, 0.19), { segments: 16 }).rotateZ(Math.PI / 2), m.machined, [0, low, RADIUS + 0.04]));
+    for (const x of [-0.125, 0.125]) clevis.add(mesh(new BoxGeometry(0.05, 0.28, 0.13), m.gridFin, [x, bottom + 0.14, RADIUS + 0.025]));
+    clevis.add(mesh(revolve(ring(0, 0.04, -0.175, 0.175), { segments: 16 }).rotateZ(Math.PI / 2), m.machined, [0, low, RADIUS + 0.04]));
     s.at(foot, clevis, m.gridFin, "outside");
     for (const side of [-1, 1]) {
       const from = polar(foot + side * 0.012, RADIUS + 0.04, low);
@@ -496,7 +592,8 @@ function hotStage(m: Materials): Section {
         rod(along(0.2), along(0.8), 0.11, m.machined, 18),
         rod(along(0.8), to, 0.11, m.machined, 18, 0.042),
       );
-      s.at(foot + (side * pitch) / 4, strut, m.machined, "outside");
+      // Both struts leave with their foot, so neither parts from its lug.
+      s.at(foot, strut, m.machined, "outside");
     }
     const head = foot + pitch / 2;
     s.at(head, bar(head, 4.31, top - 0.33, top - 0.23, 0.3, 0.17), m.machined, "outside");
@@ -527,19 +624,22 @@ export function createBooster(m: Materials): Booster {
   };
 
   const { center, inner, outer, gimbalY } = BOOSTER_ENGINES;
-  const bank = new EngineBank(
-    m.alloys.parts(raptorExterior("seaLevel", "low", m)),
-    [
-      ...seats({ ...center, y: gimbalY, gimbals: true, group: "center" }),
-      ...seats({ ...inner, y: gimbalY, gimbals: true, group: "inner" }),
-      ...seats({ ...outer, y: gimbalY, gimbals: false, group: "outer" }),
-    ],
-    new Plume({ exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: 33 }),
-    RAPTOR.y.exit,
-  );
+  const steerableSeats = [
+    ...seats({ ...center, y: gimbalY, gimbals: true, group: "center" }),
+    ...seats({ ...inner, y: gimbalY, gimbals: true, group: "inner" }),
+  ];
+  const fixedSeats = seats({ ...outer, y: gimbalY, gimbals: false, group: "outer" });
+  const allSeats = [...steerableSeats, ...fixedSeats];
+
+  const engines = new Group();
+  const steerableEngines = new Instances(m.alloys.parts(raptorExterior("seaLevel", "low", m, true)), steerableSeats.length);
+  const fixedEngines = new Instances(m.alloys.parts(raptorExterior("seaLevel", "low", m, false)), fixedSeats.length);
+  const tvcUnit = new Group().add(mesh(new CylinderGeometry(0.032, 0.028, 1, 10), m.titanium));
+  const tvc = new Instances(m.alloys.parts(tvcUnit), steerableSeats.length * TVC_PHI.length);
+  const plume = new Plume({ exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: allSeats.length });
   const engineNotes = new Group();
-  bank.group.add(engineNotes);
-  section("boosterAft").group.add(bank.group);
+  engines.add(steerableEngines.group, fixedEngines.group, tvc.group, plume.group, engineNotes);
+  section("boosterAft").group.add(engines);
 
   const fins = new Instances(gridFinParts(m), FIN_AZIMUTHS.length);
   section("boosterFwd").group.add(fins.group);
@@ -548,17 +648,70 @@ export function createBooster(m: Materials): Booster {
     yaw: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), phi - Math.PI / 2),
   }));
   const matrix = new Matrix4();
+  const stretch = new Matrix4();
+  const tvcMatrix = new Matrix4();
+  const tvcQuat = new Quaternion();
+  const tvcScale = new Vector3(1, 1, 1);
+  const tvcBase = new Vector3();
+  const tvcTip = new Vector3();
+  const tvcDelta = new Vector3();
+  const tvcMid = new Vector3();
+  const upAxis = new Vector3(0, 1, 0);
+  const tvcBracket = TVC_PHI.map((phi) => polar(phi, TVC_BRACKET.radius, TVC_BRACKET.y));
   const turn = new Quaternion();
   const shaft = new Vector3(1, 0, 0);
   const one = new Vector3(1, 1, 1);
   let steered = NaN;
+  const sig = [NaN, NaN, NaN];
+  let firing: EngineGroup | null = null;
 
   return {
     sections,
-    engines: bank.group,
+    engines,
     engineNotes,
     update(f) {
-      bank.update(f, f.boosterPlume, ENGINE_DROP * f.explode, 1);
+      plume.update(f.boosterPlume, f.time);
+      engines.position.y = -ENGINE_DROP * f.explode;
+      if (sig[0] !== f.gimbalX || sig[1] !== f.gimbalZ || sig[2] !== f.cutback || firing !== f.engineGroup) {
+        sig[0] = f.gimbalX;
+        sig[1] = f.gimbalZ;
+        sig[2] = f.cutback;
+        firing = f.engineGroup;
+        const placePlume = (index: number, group: EngineGroup) => {
+          const lit = f.engineGroup === "all" || group === "all" || group === f.engineGroup;
+          const powerScale = group === "outer" || group === "inner" ? 1 - f.cutback : 1;
+          const width = lit ? Math.sqrt(powerScale) : 0;
+          const length = lit ? powerScale : 0;
+          stretch.makeScale(width, length, width).setPosition(0, RAPTOR.y.exit * (1 - length), 0);
+          plume.place(index, matrix.multiply(stretch));
+        };
+        for (let i = 0; i < steerableSeats.length; i++) {
+          const seat = steerableSeats[i]!;
+          engineMatrix(matrix, seat.position, seat.yaw, f.gimbalX, f.gimbalZ);
+          steerableEngines.place(i, matrix);
+          for (let j = 0; j < TVC_PHI.length; j++) {
+            const yaw = seat.yaw + TVC_PHI[j]!;
+            tvcBase.set(Math.sin(yaw) * CLEVIS.radius, PUCK.bottom - gimbalY, Math.cos(yaw) * CLEVIS.radius).add(seat.position);
+            tvcTip.copy(tvcBracket[j]!).applyMatrix4(matrix);
+            tvcDelta.subVectors(tvcBase, tvcTip);
+            const len = tvcDelta.length();
+            tvcMid.copy(tvcTip).addScaledVector(tvcDelta, 0.5);
+            tvcQuat.setFromUnitVectors(upAxis, tvcDelta.divideScalar(len));
+            tvcScale.set(1, len, 1);
+            tvc.place(i * TVC_PHI.length + j, tvcMatrix.compose(tvcMid, tvcQuat, tvcScale));
+          }
+          placePlume(i, seat.group);
+        }
+        for (let i = 0; i < fixedSeats.length; i++) {
+          const seat = fixedSeats[i]!;
+          engineMatrix(matrix, seat.position, seat.yaw, 0, 0);
+          fixedEngines.place(i, matrix);
+          placePlume(steerableSeats.length + i, seat.group);
+        }
+        steerableEngines.commit();
+        fixedEngines.commit();
+        tvc.commit();
+      }
       engineNotes.visible = section("boosterAft").interior.visible;
       if (steered === f.gridFins) return;
       steered = f.gridFins;

@@ -1,10 +1,10 @@
-import { Box3, BoxGeometry, ExtrudeGeometry, Group, Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, Vector3, type Object3D } from "three";
+import { Box3, BoxGeometry, ExtrudeGeometry, Group, Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, Vector2, Vector3, type Object3D } from "three";
 import { BOOSTER_ENGINES, DOWNCOMER_NECK, RADIUS, RAPTOR, WALL } from "../../dimensions";
 import type { Assembly, EngineGroup } from "../../types";
-import { clamp01, engineMatrix, Instances, merge, mesh, pipe, polar, ringPlacements, TAU, type P2 } from "../kit";
+import { clamp01, engineMatrix, Instances, merge, mesh, pipe, polar, revolve, ringPlacements, TAU, type P2 } from "../kit";
 import type { Materials } from "../materials";
+import { Callouts, type Point } from "../mechanisms/callouts";
 import { Plume } from "../plume";
-import { Callouts } from "../propulsion/callouts";
 import { plain, torus } from "../propulsion/elements";
 import { engineMaterials } from "../propulsion/engineMaterials";
 import { Foundry } from "../propulsion/foundry";
@@ -41,7 +41,10 @@ function neckRadius(y: number): number {
   return y0 === y1 ? r1 : r1 + ((r0 - r1) * (y - y1)) / (y0 - y1);
 }
 const CH4_Y = 4.55;
-const FEED_END = GIMBAL_Y + 0.1;
+/** Top face of the inlet flanges on an engine at rest, in engine space. */
+const FLANGE_Y = -0.013;
+/** Fixed engines are piped straight to the flange. The others get a hose that bends with the gimbal. */
+const FEED_END = { rigid: GIMBAL_Y + FLANGE_Y - 0.004, hose: PLATE.bottom - 0.03 } as const;
 
 type Ring = Exclude<EngineGroup, "all">;
 const RINGS: readonly { id: Ring; gimbals: boolean; drop: number; phase: number }[] = [
@@ -78,10 +81,14 @@ export function createCluster(m: Materials): Assembly {
 
   /* ---------- Engines ---------- */
 
-  const full = f.parts(raptorExterior("seaLevel", "mid", m));
   // Engines outside the selected ring turn to plaster: present, but out of the discussion.
   const plaster = new MeshStandardMaterial({ color: "#dedbd4", roughness: 0.8, metalness: 0 });
-  const ghost = full.map(({ geometry }) => ({ geometry, material: plaster }));
+  const model = (steerable: boolean) => {
+    const real = f.parts(raptorExterior("seaLevel", "mid", m, steerable));
+    return { real, pale: real.map(({ geometry }) => ({ geometry, material: plaster })) };
+  };
+  const steered = model(true);
+  const fixed = model(false);
 
   // Bridge the higher puck above the clevis without moving the fixed end of the actuator.
   const arm = actuatorArm(0, m, e);
@@ -89,13 +96,14 @@ export function createCluster(m: Materials): Assembly {
   const underside = PLATE.bottom - GIMBAL_Y;
   const support = shell(
     [[0.052, underside], [0.052, underside - 0.012], [0.033, underside - 0.021], [0.033, seat + 0.012], [0.045, seat]],
-    [[0.019, underside], [0.019, seat]], FULL, plain(m.titanium), 32,
+    [[0.019, underside], [0.019, seat]], FULL, plain(e.ground), 32,
   );
   support.position.z = CLEVIS.radius;
   arm.add(support);
   const armParts = f.parts(arm);
   const bodyParts = f.parts(actuatorBody(m, e));
   const rodParts = f.parts(actuatorRod(m, e));
+  const hoseParts = { lox: f.parts(hose(0.068, m.loxLine)), ch4: f.parts(hose(0.072, m.ch4Line)) };
   const bracket = TVC_PHI.map((phi) => polar(phi, TVC_BRACKET.radius, TVC_BRACKET.y));
   const down = new Vector3(0, -1, 0);
   const localAxis = new Vector3(0, 1, 0);
@@ -106,17 +114,26 @@ export function createCluster(m: Materials): Assembly {
   const twist = new Quaternion();
   const actuator = new Matrix4();
   const scale = new Vector3(1, 1, 1);
+  const sideways = new Vector3(1, 0, 0);
+  const forwards = new Vector3(0, 0, 1);
 
+  const puck = place(new Group(), -1.62);
   const engines = RINGS.map((ring) => {
     const spots = SPOTS.filter((s) => s.ring === ring.id);
-    const real = new Instances(full, spots.length);
-    const pale = new Instances(ghost, spots.length);
+    const looks = ring.gimbals ? steered : fixed;
+    const real = new Instances(looks.real, spots.length);
+    const pale = new Instances(looks.pale, spots.length);
     root.add(real.group, pale.group);
     const count = spots.length * TVC_PHI.length;
     const drives = ring.gimbals ? {
       arms: new Instances(armParts, count),
       bodies: new Instances(bodyParts, count),
       rods: new Instances(rodParts, count),
+      hoses: [
+        { port: LOX_PORT, instances: new Instances(hoseParts.lox, spots.length), leaves: spots.map(() => false) },
+        // The methane lines over the opening leave with it, and so do their hoses.
+        { port: CH4_PORT, instances: new Instances(hoseParts.ch4, spots.length), leaves: spots.map((s) => inSector(azimuthOf(atEngine(s, CH4_PORT)), CUT)) },
+      ],
     } : null;
     const anchor = place(new Group(), ring.drop);
     if (drives) {
@@ -128,7 +145,8 @@ export function createCluster(m: Materials): Assembly {
         drives.arms.place(i * TVC_PHI.length + j, actuator);
       }));
       drives.arms.commit();
-      anchor.add(drives.arms.group, drives.bodies.group, drives.rods.group);
+      puck.add(drives.arms.group);
+      anchor.add(drives.bodies.group, drives.rods.group, ...drives.hoses.map((h) => h.instances.group));
     }
     return { ...ring, spots, real, pale, anchor, drives };
   });
@@ -137,7 +155,6 @@ export function createCluster(m: Materials): Assembly {
 
   /* ---------- Puck ---------- */
 
-  const puck = place(new Group(), -1.62);
   puck.add(f.cast(hubPlate(m, e.plate)));
   puck.add(
     openings.add(
@@ -189,7 +206,7 @@ export function createCluster(m: Materials): Assembly {
 
   const feeds = place(new Group(), 2.15);
   const lines = new Group();
-  lines.add(...oxygenLines(m), ...methaneLines(m));
+  lines.add(...oxygenLines(m));
   feeds.add(f.cast(lines));
   feeds.add(
     openings.add(CUT, (s) => {
@@ -211,6 +228,7 @@ export function createCluster(m: Materials): Assembly {
       hub.add(
         shell(outer, inner, s, { skin: m.ch4Line, wet: m.ch4Line, cap: m.cutFace }),
         boltRing(72, full + 0.055, 0.013, 5.56, m.bolt, s, { up: -1 }),
+        ...methaneLines(m, s),
       );
       return hub;
     }),
@@ -218,19 +236,20 @@ export function createCluster(m: Materials): Assembly {
 
   const spot = (ring: Ring, i: number) => SPOTS.filter((s) => s.ring === ring)[i]?.position ?? new Vector3();
   const [outer, inner, center] = engines;
-  const exit = (ring: Ring, i: number): [number, number, number] => [spot(ring, i).x, 0.25, spot(ring, i).z];
+  const exit = (ring: Ring, i: number): Point => [spot(ring, i).x, 0.25, spot(ring, i).z];
+  const at = (degrees: number, r: number, y: number): Point => polar(degrees * DEG, r, y).toArray();
   const callouts = new Callouts()
-    .add("Thrust Puck", puck, polar(-63 * DEG, 4.1, PLATE.bottom))
-    .add("Radial Rib", puck, polar(-61.5 * DEG, 3.8, PLATE.top + 0.3), "open")
-    .add("Aft Skirt Ring", skirt, polar(95 * DEG, RADIUS, 3.2))
-    .add("LOX Ring Manifold", feeds, polar(27 * DEG, LOX_RING.radius, LOX_RING.y - LOX_RING.tube), "open")
-    .add("CH4 Feed Lines", feeds, polar(41.7 * DEG, 3.6, CH4_Y + 0.12), "open");
-  if (center) callouts.add("Center 3, Gimballed", center.anchor, exit("center", 0));
+    .add("Thrust Puck", puck, at(-79, 3.46, 3.46), { closed: at(-60, 4.013, PLATE.bottom), exploded: at(-12, 4.364, 3.29) })
+    .add("Radial Rib", puck, at(-61.5, 3.8, PLATE.top + 0.3), { exploded: at(19, 4.247, 3.212), closed: null })
+    .add("Aft Skirt Ring", skirt, at(95, RADIUS, 3.2))
+    .add("LOX Ring Manifold", feeds, [2.914, 4.087, 1.52], { exploded: [1.613, 3.848, 2.84], closed: null })
+    .add("CH4 Feed Lines", feeds, [3.316, 4.712, -0.313], { exploded: [2.224, 4.599, 2.543], closed: null });
+  if (center) callouts.add("Center 3, Gimballed", center.anchor, [0.203, 2.261, 1.005], { exploded: exit("center", 0), closed: exit("center", 0) });
   if (inner) {
-    callouts.add("Inner 10, Gimballed", inner.anchor, exit("inner", 8));
-    callouts.add("TVC Actuator", inner.anchor, spot("inner", 1).clone().add(polar(36 * DEG + TVC_PHI[1], 0.53, -0.22)));
+    callouts.add("Inner 10, Gimballed", inner.anchor, [1.15, 2.354, 1.955], { exploded: exit("inner", 8), closed: exit("inner", 8) });
+    callouts.add("TVC Actuator", inner.drives?.bodies.group ?? inner.anchor, spot("inner", 1).clone().add(polar(36 * DEG + TVC_PHI[1], 0.53, -0.22)).toArray(), { exploded: null });
   }
-  if (outer) callouts.add("Outer 20, Fixed", outer.anchor, exit("outer", 3));
+  if (outer) callouts.add("Outer 20, Fixed", outer.anchor, [2.838, 0.625, 3.697], { exploded: exit("outer", 3), closed: exit("outer", 3) });
   const matrix = new Matrix4();
   const moved = new Vector3();
 
@@ -251,6 +270,7 @@ export function createCluster(m: Materials): Assembly {
         real.group.visible = chosen;
         pale.group.visible = !chosen;
         if (drives) drives.arms.group.visible = drives.bodies.group.visible = drives.rods.group.visible = chosen;
+        for (const h of drives?.hoses ?? []) h.instances.group.visible = chosen;
         for (let i = 0; i < spots.length; i++) {
           const s = spots[i];
           if (!s) continue;
@@ -270,6 +290,15 @@ export function createCluster(m: Materials): Assembly {
               drives.bodies.place(index, actuator.compose(base, rotation, scale));
               drives.rods.place(index, actuator.setPosition(tip));
             }
+            for (const { port, instances, leaves } of drives.hoses) {
+              tip.copy(port).setY(FLANGE_Y - 0.006).applyMatrix4(matrix);
+              tip.y -= anchor.position.y;
+              base.copy(port).applyAxisAngle(localAxis, s.phi).add(s.position).setY(FEED_END.hose);
+              // The hose is one unit tall. Shearing it keeps both ends level with their flanges.
+              actuator.makeBasis(sideways, aim.subVectors(base, tip), forwards).setPosition(tip);
+              if (leaves[i] && frame.cut > 0.5) actuator.makeScale(0, 0, 0);
+              instances.place(i, actuator);
+            }
           }
           if (!chosen) matrix.makeScale(0, 0, 0);
           plume.place(n++, matrix);
@@ -278,6 +307,7 @@ export function createCluster(m: Materials): Assembly {
         if (drives && chosen) {
           drives.bodies.commit();
           drives.rods.commit();
+          for (const { instances } of drives.hoses) instances.commit();
         }
       }
       plume.update(lit, frame.time);
@@ -288,10 +318,27 @@ export function createCluster(m: Materials): Assembly {
 
 /* ---------- Puck parts ---------- */
 
-/** Engine space port positions that pass through the plate. */
+const azimuthOf = (p: Vector3) => Math.atan2(p.x, p.z);
+
+/** Convoluted metal hose, one unit tall. */
+function hose(radius: number, material: MeshStandardMaterial): Group {
+  const WAVES = 8;
+  const outer = Array.from({ length: WAVES * 6 + 1 }, (_, i): P2 => [radius - 0.007 * (0.5 + 0.5 * Math.cos((i / 6) * TAU)), i / (WAVES * 6)]);
+  return new Group().add(mesh(revolve([[radius - 0.02, 0], ...outer, [radius - 0.02, 1]], { segments: 28 }), material));
+}
+
+/** Points on a plan arc, for shapes whose rim needs more segments than their holes. */
+const planArc = (radius: number, from: number, to: number) => {
+  const steps = Math.ceil((Math.abs(to - from) / TAU) * 160);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const a = from + ((to - from) * i) / steps;
+    return new Vector2(Math.cos(a) * radius, Math.sin(a) * radius);
+  });
+};
+
+/** Port positions that pass through the plate. */
 function ports(filter: (p: Vector3) => boolean): { x: number; z: number; r: number }[] {
   return SPOTS.flatMap((s) => [
-    { p: s.position.clone(), r: 0.128 },
     { p: atEngine(s, LOX_PORT), r: 0.088 },
     { p: atEngine(s, CH4_PORT), r: 0.092 },
   ])
@@ -299,6 +346,7 @@ function ports(filter: (p: Vector3) => boolean): { x: number; z: number; r: numb
     .map(({ p, r }) => ({ x: p.x, z: p.z, r }));
 }
 
+const BEVEL = 0.003;
 /** Plan drawings use shape x = world x and shape y = -world z, then stand up along y. */
 function plate(shape: Shape, holes: { x: number; z: number; r: number }[], material: MeshStandardMaterial) {
   for (const { x, z, r } of holes) {
@@ -307,21 +355,28 @@ function plate(shape: Shape, holes: { x: number; z: number; r: number }[], mater
     shape.holes.push(hole);
   }
   const g = new ExtrudeGeometry(shape, {
-    depth: PLATE.top - PLATE.bottom - 0.016,
+    depth: PLATE.top - PLATE.bottom - BEVEL * 2,
     bevelEnabled: true,
-    bevelSize: 0.008,
-    bevelThickness: 0.008,
+    bevelSize: BEVEL,
+    bevelThickness: BEVEL,
     bevelSegments: 1,
     curveSegments: 20,
   });
-  g.rotateX(-Math.PI / 2).translate(0, PLATE.bottom + 0.008, 0);
+  g.rotateX(-Math.PI / 2).translate(0, PLATE.bottom + BEVEL, 0);
+  // Extruded sides come out faceted. The rims are true circles about the axis, so light them as such.
+  const p = g.getAttribute("position");
+  const n = g.getAttribute("normal");
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.hypot(p.getX(i), p.getZ(i));
+    const facing = (n.getX(i) * p.getX(i) + n.getZ(i) * p.getZ(i)) / r;
+    if (Math.abs(n.getY(i)) < 0.1 && Math.abs(facing) > 0.999) n.setXYZ(i, (p.getX(i) / r) * Math.sign(facing), 0, (p.getZ(i) / r) * Math.sign(facing));
+  }
   return mesh(g, material);
 }
 
 function hubPlate(m: Materials, bright: MeshStandardMaterial): Group {
   const g = new Group();
-  const disc = new Shape();
-  disc.absarc(0, 0, PLATE.hub - 0.018, 0, TAU, false);
+  const disc = new Shape(planArc(PLATE.hub - 0.018, 0, TAU).slice(0, -1));
   g.add(plate(disc, ports((p) => Math.hypot(p.x, p.z) < PLATE.hub - 0.05), bright));
   g.add(boltRing(36, PLATE.hub - 0.07, 0.013, PLATE.bottom, m.bolt, FULL, { up: -1 }));
   const spokes = [65, 185, 305].map((deg) => {
@@ -336,24 +391,24 @@ function hubPlate(m: Materials, bright: MeshStandardMaterial): Group {
 }
 
 function annulus(s: Sector, m: Materials, material: MeshStandardMaterial) {
-  const shape = new Shape();
   // Azimuth runs from +z towards +x, so in plan it is the shape angle phi - 90 degrees.
   const a = s.start - Math.PI / 2;
   const b = a + s.sweep;
-  const inset = 0.0095;
-  shape.absarc(0, 0, PLATE.rim, a + inset / PLATE.rim, b - inset / PLATE.rim, false);
-  shape.absarc(0, 0, PLATE.hub, b - inset / PLATE.hub, a + inset / PLATE.hub, true);
-  shape.closePath();
-  const inside = ports((p) => Math.hypot(p.x, p.z) > PLATE.hub && inSector(Math.atan2(p.x, p.z), s));
+  const inset = BEVEL + 0.0005;
+  const shape = new Shape([
+    ...planArc(PLATE.rim, a + inset / PLATE.rim, b - inset / PLATE.rim),
+    ...planArc(PLATE.hub, b - inset / PLATE.hub, a + inset / PLATE.hub),
+  ]);
+  const inside = ports((p) => Math.hypot(p.x, p.z) > PLATE.hub && inSector(azimuthOf(p), s));
   const part = plate(shape, inside, material);
   const g = new Group();
   g.add(part);
-  // Section faces, laid a hair over the plate ends.
+  // Section faces, laid over the bevelled plate ends and shown only once opened.
   for (const [phi, side] of [[s.start, 1], [s.start + s.sweep, -1]] as const) {
-    const length = PLATE.rim - PLATE.hub;
     const p = polar(phi, (PLATE.rim + PLATE.hub) / 2, (PLATE.bottom + PLATE.top) / 2);
-    const face = mesh(new BoxGeometry(0.002, PLATE.top - PLATE.bottom - 0.018, length - 0.02).rotateY(phi), m.cutFace, p);
+    const face = mesh(new BoxGeometry(0.002, PLATE.top - PLATE.bottom, PLATE.rim - PLATE.hub).rotateY(phi), m.cutFace, p);
     face.position.addScaledVector(polar(phi + Math.PI / 2, 1), side * 0.001);
+    face.userData.sectionCap = true;
     g.add(face);
   }
   return g;
@@ -411,8 +466,9 @@ function frameRing(y: number, s: Sector, m: Materials, material: MeshStandardMat
 
 /* ---------- Feed lines ---------- */
 
-/** Straight down onto an engine port, stopping short of the flange so the engine can gimbal. */
-const drop = (p: Vector3, from: number) => [new Vector3(p.x, from, p.z), new Vector3(p.x, (from + FEED_END) / 2, p.z), new Vector3(p.x, FEED_END, p.z)];
+const feedEnd = (ring: Ring) => (ring === "outer" ? FEED_END.rigid : FEED_END.hose);
+/** Straight down onto an engine port, or onto the hose above it. */
+const drop = (p: Vector3, from: number, end: number) => [new Vector3(p.x, from, p.z), new Vector3(p.x, (from + end) / 2, p.z), new Vector3(p.x, end, p.z)];
 
 function collar(p: Vector3, y: number, radius: number, material: MeshStandardMaterial) {
   const c = shell([[radius, 0.016], [radius, -0.016]], [[radius * 0.6, 0.016], [radius * 0.6, -0.016]], FULL, plain(material), 24);
@@ -425,12 +481,12 @@ function oxygenLines(m: Materials): Object3D[] {
   const out: Object3D[] = [torus(radius, tube, y, m.loxLine, 20, 128)];
   for (const s of SPOTS) {
     const p = atEngine(s, LOX_PORT);
-    const phi = Math.atan2(p.x, p.z);
+    const phi = azimuthOf(p);
     const r = Math.hypot(p.x, p.z);
     const start = s.ring === "outer" ? polar(phi, radius + tube * 0.6, y - tube * 0.5) : polar(phi, radius - tube * 0.75, s.ring === "center" ? y + 0.02 : y - 0.05);
     const knee = s.ring === "outer" ? polar(phi, r - 0.06, y - 0.2) : polar(phi, r + 0.16, s.ring === "center" ? y : y - 0.08);
-    out.push(pipe([start, knee, ...drop(p, s.ring === "outer" ? y - 0.36 : y - 0.26)], 0.058, m.loxLine, 22, 10));
-    out.push(collar(p, FEED_END + 0.017, 0.082, m.bolt));
+    out.push(pipe([start, knee, ...drop(p, s.ring === "outer" ? y - 0.36 : y - 0.26, feedEnd(s.ring))], 0.058, m.loxLine, 22, 10));
+    out.push(collar(p, feedEnd(s.ring) + 0.016, 0.082, m.bolt));
   }
   for (const phi of azimuths(4, FULL, 0, 14.7 * DEG)) {
     const p = polar(phi, radius, 0);
@@ -441,11 +497,12 @@ function oxygenLines(m: Materials): Object3D[] {
   return out;
 }
 
-function methaneLines(m: Materials): Object3D[] {
+function methaneLines(m: Materials, sector: Sector): Object3D[] {
   const heights = { outer: CH4_Y + 0.1, inner: CH4_Y - 0.1, center: CH4_Y - 0.33 } as const;
   return SPOTS.flatMap((s) => {
     const p = atEngine(s, CH4_PORT);
-    const phi = Math.atan2(p.x, p.z);
+    const phi = azimuthOf(p);
+    if (!inSector(phi, sector)) return [];
     const r = Math.hypot(p.x, p.z);
     const h = heights[s.ring];
     const wall = neckRadius(h);
@@ -453,8 +510,8 @@ function methaneLines(m: Materials): Object3D[] {
     const mouth = [polar(phi, wall - 0.012, h + 0.012), polar(phi, wall + 0.09, h - 0.09)];
     const line =
       s.ring === "center"
-        ? [...mouth, ...drop(p, h - 0.24)]
-        : [...mouth, polar(phi, wall + (r - wall) * 0.5, h - 0.05), polar(phi, r - 0.16, h - 0.02), ...drop(p, h - 0.26)];
-    return [pipe(line, 0.062, m.ch4Line, 30, 10), collar(p, FEED_END + 0.017, 0.086, m.bolt)];
+        ? [...mouth, ...drop(p, h - 0.24, feedEnd(s.ring))]
+        : [...mouth, polar(phi, wall + (r - wall) * 0.5, h - 0.05), polar(phi, r - 0.16, h - 0.02), ...drop(p, h - 0.26, feedEnd(s.ring))];
+    return [pipe(line, 0.062, m.ch4Line, 30, 10), collar(p, feedEnd(s.ring) + 0.016, 0.086, m.bolt)];
   });
 }

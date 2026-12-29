@@ -3,6 +3,7 @@ import type { Messages } from "./en";
 /** No-break spaces are literal: U+00A0 before units, colons and inside guillemets, U+202F between thousands. */
 export const fr: Messages = {
   ui: {
+    subtitle: "Ship + Super Heavy · 124,4 m",
     tabs: { exterior: "Extérieur", interior: "Intérieur", mechanics: "Mécanique", exploded: "Éclaté", controls: "Commandes" },
     vehicles: { stack: "Complet", ship: "Vaisseau", booster: "Booster" },
     compartments: { payload: "Soute", tanks: "Réservoirs", engines: "Compartiment moteur" },

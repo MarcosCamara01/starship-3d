@@ -110,7 +110,7 @@ export function Header() {
           <SplitTitle />
           <IconButton label={ui.about} icon="info" tip="right" className="info-button" onClick={() => setOverlay("info")} />
         </div>
-        <p>Ship + Super Heavy · 124.4 m</p>
+        <p>{ui.subtitle}</p>
       </div>
 
       <div className={`card strip${showStrip ? " is-shown" : ""}`} aria-hidden={!showStrip} {...strip}>

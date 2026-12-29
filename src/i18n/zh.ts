@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const zh: Messages = {
   ui: {
+    subtitle: "飞船 + Super Heavy · 124.4 m",
     tabs: { exterior: "外观", interior: "内部", mechanics: "机构", exploded: "爆炸图", controls: "控制" },
     vehicles: { stack: "全箭", ship: "飞船", booster: "助推器" },
     compartments: { payload: "载荷舱", tanks: "贮箱", engines: "发动机舱" },

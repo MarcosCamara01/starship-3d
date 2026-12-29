@@ -66,10 +66,10 @@ export function actuatorArm(phi: number, m: Materials, e: EngineMaterials): Grou
     cheek.lineTo(0.042, 0.075);
     cheek.closePath();
     const lug = new ExtrudeGeometry(cheek, { depth: 0.012, bevelEnabled: false, curveSegments: 20 });
-    lug.rotateY(-Math.PI / 2).translate(side * 0.024 + 0.006, CLEVIS.y, tip);
+    lug.rotateY(-Math.PI / 2).translate(side * 0.031 + 0.006, CLEVIS.y, tip);
     g.add(mesh(lug, e.ground));
   }
-  g.add(rod(new Vector3(-0.044, CLEVIS.y, tip), new Vector3(0.044, CLEVIS.y, tip), 0.0125, m.bearing));
+  g.add(rod(new Vector3(-0.05, CLEVIS.y, tip), new Vector3(0.05, CLEVIS.y, tip), 0.0125, m.bearing));
   const out = new Group();
   g.rotation.y = phi;
   out.add(g);
@@ -154,8 +154,14 @@ export class Actuator {
   }
 }
 
-const eye = (radius: number, bore: number, width: number, e: EngineMaterials) => {
-  const g = shell([[radius, width / 2], [radius, -width / 2]], [[bore, width / 2], [bore, -width / 2]], FULL, plain(e.ground), 40);
+const eye = (radius: number, bore: number, width: number, m: Materials, e: EngineMaterials) => {
+  const g = new Group();
+  const collar = bore + 0.0055;
+  const race = width + 0.005;
+  g.add(
+    shell([[radius, width / 2], [radius, -width / 2]], [[collar, width / 2], [collar, -width / 2]], FULL, plain(e.ground), 40),
+    shell([[collar, race / 2], [collar, -race / 2]], [[bore, race / 2], [bore, -race / 2]], FULL, plain(m.bearing), 32),
+  );
   g.rotation.z = Math.PI / 2;
   return g;
 };
@@ -176,14 +182,14 @@ export function actuatorBody(m: Materials, e: EngineMaterials): Group {
     [0.031, -0.5],
   ]);
   g.add(
-    eye(0.03, 0.013, 0.028, e),
+    eye(0.028, 0.013, 0.02, m, e),
     shell(outer, [[0, -0.03], [0, -0.1], [0.032, -0.1], [0.032, -0.47], [0.0212, -0.472], [0.0212, -0.5]], FULL, plain(e.casing), 48),
     boltRing(10, 0.0435, 0.0036, -0.452, m.bolt, FULL, { up: -1 }),
   );
   // Motor on the outboard side, geared to the screw at the top.
   const motor = shell(
-    fillet([[0.022, -0.07], [0.034, -0.076, 0.005], [0.034, -0.3, 0.005], [0.03, -0.306], [0.014, -0.312]]),
-    [[0, -0.07], [0, -0.312]],
+    fillet([[0.022, -0.085], [0.034, -0.091, 0.005], [0.034, -0.3, 0.005], [0.03, -0.306], [0.014, -0.312]]),
+    [[0, -0.085], [0, -0.312]],
     FULL,
     plain(m.blackGlaze),
     40,
@@ -191,7 +197,7 @@ export function actuatorBody(m: Materials, e: EngineMaterials): Group {
   motor.position.z = 0.088;
   const gearbox = new CylinderGeometry(0.041, 0.041, 0.05, 40);
   const casing = mesh(gearbox, e.casing, [0, -0.1, 0.088]);
-  const bridge = mesh(new BoxGeometry(0.066, 0.046, 0.088), e.casing, [0, -0.1, 0.044]);
+  const bridge = mesh(new BoxGeometry(0.056, 0.046, 0.088), e.casing, [0, -0.1, 0.044]);
   const fins = Array.from({ length: 7 }, (_, i) => {
     const y = -0.16 - i * 0.018;
     const fin = shell([[0.0385, y], [0.0385, y - 0.006]], [[0.033, y], [0.033, y - 0.006]], FULL, plain(m.castDark), 32);
@@ -205,7 +211,7 @@ export function actuatorBody(m: Materials, e: EngineMaterials): Group {
 export function actuatorRod(m: Materials, e: EngineMaterials): Group {
   const g = new Group();
   g.add(
-    eye(0.028, 0.0115, 0.028, e),
+    eye(0.026, 0.0115, 0.02, m, e),
     turned([[0.0205, 0.44], [0.0205, 0.075], [0.016, 0.07], [0.016, 0.024]], FULL, plain(m.bearing), 0, 36),
     mesh(new CylinderGeometry(0.0255, 0.0255, 0.016, 6), m.bolt, [0, 0.052, 0]),
   );

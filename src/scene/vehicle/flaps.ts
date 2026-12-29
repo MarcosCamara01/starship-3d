@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Quaternion, ShapeUtils, Vector2, Vector3 } from "three";
-import { shipOuterRadius } from "../../dimensions";
+import { SECTION_SPAN, shipOuterRadius } from "../../dimensions";
 import { mesh, polar, revolve, ring, type P2 } from "../kit";
 import type { Materials } from "../materials";
 import { degrees, type Section } from "./section";
@@ -34,6 +34,8 @@ export const AFT_FLAP: FlapSpec = {
 const BARREL = 0.24;
 const CLEARANCE = 0.04;
 const EDGE = 0.15;
+/** The lower aft pod ends inside the skirt, clear of the hot-staging ring. */
+const POD_FLOOR = SECTION_SPAN.shipAft[0] + 0.03;
 const UP = new Vector3(0, 1, 0);
 const turn = new Quaternion();
 
@@ -92,16 +94,19 @@ function plateFace(spec: FlapSpec, length: number, sign: 1 | -1, from: number, t
   const uv: number[] = [];
   const index: number[] = [];
   const inset = (a: number) => EDGE * (1 - Math.cos(a));
-  const push = ([x, y]: P2, height: number) => {
+  const push = ({ p, n: normal }: { p: P2; n: P2 }, a: number) => {
+    const [x, y] = [p[0] - normal[0] * inset(a), p[1] - normal[1] * inset(a)];
     const half = root + (tip - root) * Math.max(0, x / reach);
-    position.push(x, y, sign * half * height);
-    uv.push(x, y);
+    position.push(x, y, sign * half * Math.sin(a));
+    // Tiles are laid out flat: past the flat of the plate they go on by the length of the bend.
+    const bend = ((EDGE + half) / 2) * (Math.PI / 2 - a) - EDGE;
+    uv.push(p[0] + normal[0] * bend, p[1] + normal[1] * bend);
   };
   const n = outline.length;
   const count = Math.max(1, Math.round((rings * (to - from)) / (Math.PI / 2)));
   for (let j = 0; j <= count; j++) {
     const a = from + ((to - from) * j) / count;
-    for (const { p, n: normal } of outline) push([p[0] - normal[0] * inset(a), p[1] - normal[1] * inset(a)], Math.sin(a));
+    for (const point of outline) push(point, a);
   }
   for (let j = 0; j < count; j++) {
     for (let k = 0; k < n; k++) {
@@ -131,6 +136,8 @@ export class Flap {
   /** Carries the moving plate; +x points outboard and y runs along the hinge. */
   readonly pivot = new Group();
   private readonly rest: Quaternion;
+  private readonly home: Vector3;
+  private readonly outboard: Vector3;
 
   constructor(
     m: Materials,
@@ -149,22 +156,34 @@ export class Flap {
       new Matrix4().makeBasis(outboard, axis, new Vector3().crossVectors(outboard, axis)).setPosition(foot),
     );
     this.rest = this.pivot.quaternion.clone();
+    this.home = foot;
+    this.outboard = outboard;
 
     const plate = new Group();
     const windward = side;
     const leeward = side > 0 ? -1 : 1;
     const quarter = Math.PI / 2;
+    // The pods are cut level, so on the leaning hinge a square shaft end needs this much room.
+    const shoulder = 0.02 + BARREL * Math.sqrt(1 / axis.y ** 2 - 1);
     plate.add(
       mesh(plateFace(spec, length, windward, 0, quarter, true), m.flapTps),
       // Tiles wrap the edge and stop where the leeward face goes flat.
       mesh(plateFace(spec, length, leeward, 0, quarter * 0.72, false), m.flapTps),
       mesh(plateFace(spec, length, leeward, quarter * 0.72, quarter, true), m.steel),
-      mesh(revolve(ring(0.08, BARREL - 0.02, 0.03, length - 0.03), { segments: 32 }), m.steel),
+      mesh(revolve(ring(0, BARREL - 0.02, shoulder, length - shoulder), { segments: 32 }), m.machined),
     );
     for (let y = 0.5; y < length - 0.3; y += 0.78) {
       plate.add(mesh(revolve(ring(0.1, BARREL, y, y + 0.22), { segments: 32 }), m.castDark));
     }
-    this.pivot.add(m.alloys.cast(plate));
+    // The shaft ends in thinner journals. They reach into the pods, so they stay out of the plate that must clear them.
+    const journals = [ring(0, 0.13, -0.12, shoulder + 0.01), ring(0, 0.13, length - shoulder - 0.01, length + 0.12)]
+      .map((outline) => mesh(revolve(outline, { segments: 24 }), m.machined));
+    this.pivot.add(m.alloys.cast(plate), ...journals);
+  }
+
+  /** Moves the whole flap `distance` metres off the hull. */
+  stepAside(distance: number): void {
+    this.pivot.position.copy(this.home).addScaledVector(this.outboard, distance);
   }
 
   update(angle: number): void {
@@ -220,10 +239,11 @@ export function addHingeFairing(section: Section, spec: FlapSpec, side: 1 | -1, 
   section.outside.add(mesh(loft(ramp), m.fairingTps), mesh(loft(trough), m.steel));
 
   const pod = (end: number, direction: 1 | -1) => {
-    const length = 1.15;
+    const start = end + direction * 0.018;
+    const length = direction < 0 ? Math.min(1.17, start - POD_FLOOR) : 1.17;
     const stations = span(0, Math.PI / 2, 14).map((a) => {
       const t = Math.sin(a);
-      const y = end + direction * (0.03 + t * length);
+      const y = start + direction * t * length;
       const { height, map } = at(y);
       const k = Math.max(0.03, Math.sqrt(1 - t * t));
       const crest = (height + BARREL * 0.75) * k;

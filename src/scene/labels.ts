@@ -32,6 +32,7 @@ interface Callout {
   x: number;
   y: number;
   width: number;
+  height: number;
   shown: boolean;
   /** Where the label should sit, clear of the others. */
   row: number;
@@ -58,6 +59,7 @@ export class LabelLayer {
   private text: Messages["labels"] | null = null;
   /** Viewport width the labels were measured at. The type shrinks on a phone. */
   private measured = 0;
+  private lastMiddle = NaN;
   private stale = false;
   private colours = { line: "", dot: "" };
 
@@ -86,12 +88,13 @@ export class LabelLayer {
     this.canvas.width = this.canvas.height = 0;
     const style = getComputedStyle(this.root);
     this.colours = { line: style.getPropertyValue("--ink"), dot: style.getPropertyValue("--signal") };
+    this.lastMiddle = NaN;
     this.callouts = (labels ?? []).map((anchor) => {
       const element = document.createElement("div");
       element.className = "callout";
       element.style.opacity = "0";
       this.root.append(element);
-      return { anchor, element, side: 0, x: 0, y: 0, width: 0, shown: false, row: 0, at: null, line: [0, 0, 0, 0], left: NaN, ink: 0 };
+      return { anchor, element, side: 0, x: 0, y: 0, width: 0, height: 20, shown: false, row: 0, at: null, line: [0, 0, 0, 0], left: NaN, ink: 0 };
     });
   }
 
@@ -101,9 +104,16 @@ export class LabelLayer {
     if (this.stale || this.measured !== width) {
       this.stale = false;
       this.measured = width;
-      for (const c of this.callouts) c.width = c.element.offsetWidth;
+      for (const c of this.callouts) {
+        c.width = c.element.offsetWidth;
+        c.height = c.element.offsetHeight || 20;
+      }
     }
     const middle = (free.left + free.right) / 2;
+    if (Number.isFinite(this.lastMiddle) && Math.abs(middle - this.lastMiddle) > 2) {
+      for (const c of this.callouts) c.side = 0;
+    }
+    this.lastMiddle = middle;
     const inView = this.callouts.filter((c) => {
       let on = isShown(c.anchor.object);
       if (on) {
@@ -124,15 +134,26 @@ export class LabelLayer {
       else if (c.side === 1 && c.x < middle - 40) c.side = -1;
     }
     // A phone has no margin to spare, so its columns hug the edges.
-    const narrow = free.right - free.left < 520;
-    const pitch = narrow ? 22 : 26;
-    const capacity = Math.max(1, Math.floor((free.bottom - free.top) / pitch));
-    const rows = ([-1, 1] as const).flatMap((side) =>
-      inView
-        .filter((c) => c.side === side)
-        .sort((a, b) => a.y - b.y)
-        .slice(0, capacity),
-    );
+    const freeW = free.right - free.left;
+    const freeH = free.bottom - free.top;
+    const narrow = freeW < 520;
+    const maxHeight = Math.max(19, ...this.callouts.map((c) => c.height));
+    const pitch = maxHeight + 4;
+    const capacity = Math.max(1, Math.floor(Math.max(0, freeH - 24) / pitch) + 1);
+    const lefts = inView.filter((c) => c.side === -1);
+    const rights = inView.filter((c) => c.side === 1);
+    const oppositeCollide = lefts.some((a) => rights.some((b) => a.width + b.width + 4 > freeW));
+    const rows =
+      oppositeCollide || freeW < 260
+        ? [...inView]
+            .sort((a, b) => a.y - b.y)
+            .slice(0, freeW < 260 ? Math.min(capacity, 6) : capacity)
+        : ([-1, 1] as const).flatMap((side) =>
+            inView
+              .filter((c) => c.side === side)
+              .sort((a, b) => a.y - b.y)
+              .slice(0, capacity),
+          );
     for (const c of this.callouts) {
       const shown = rows.includes(c);
       if (shown === c.shown) continue;
@@ -140,8 +161,8 @@ export class LabelLayer {
       c.element.style.opacity = shown ? "1" : "0";
     }
     rows.sort((a, b) => a.y - b.y);
-    // Two long names on opposite sides of a phone also need a row each.
-    const collide = (a: Callout, b: Callout) => a.side === b.side || (narrow && a.width + b.width + 4 > free.right - free.left);
+    // Two long names on opposite sides also need a row each when they cannot share the width.
+    const collide = (a: Callout, b: Callout) => a.side === b.side || a.width + b.width + 4 > freeW;
     rows.forEach((c, i) => {
       const room = c.side === -1 ? c.x - free.left : free.right - c.x;
       const offset = narrow && room < c.width + 12 ? (c.y < (free.top + free.bottom) / 2 ? -32 : 32) : 0;
@@ -168,11 +189,12 @@ export class LabelLayer {
     }, []);
     for (const side of [-1, 1] as const) {
       const column = rows.filter((c) => c.side === side);
+      if (column.length === 0) continue;
       const widest = Math.max(0, ...column.map((c) => c.width));
       const xs = column.map((c) => c.x);
       // Pull the column towards the model instead of pinning it to a distant screen edge.
       const shared =
-        side === -1 ? Math.max(free.left + widest, Math.min(...xs) - 90) : Math.min(free.right - widest, Math.max(...xs) + 90);
+        side === -1 ? Math.max(free.left + widest, Math.min(...xs) - 110) : Math.min(free.right - widest, Math.max(...xs) + 110);
       for (const c of column) {
         travelling ||= Math.abs(c.at! - c.row) >= STILL;
         // The end of the label that faces the model.
@@ -184,7 +206,7 @@ export class LabelLayer {
         if (moved < STILL) continue;
         c.line = [edge, c.at!, c.x, c.y];
         c.left = left;
-        c.element.style.transform = `translate(${left.toFixed(1)}px, ${(c.at! - 11).toFixed(1)}px)`;
+        c.element.style.transform = `translate(${left.toFixed(1)}px, ${(c.at! - c.height / 2).toFixed(1)}px)`;
         redraw = true;
       }
     }
@@ -216,10 +238,20 @@ export class LabelLayer {
       if (amount === 0) continue;
       const eased = amount * amount * (3 - 2 * amount);
       ink.globalAlpha = eased * 0.5;
+      // Positive when the anchor lies on the model side of the label edge.
+      const gap = (x - end) * -side;
       ink.beginPath();
-      ink.moveTo(end - side * 4, y);
-      ink.lineTo(end - side * 18, y);
-      ink.lineTo(x, anchorY);
+      if (gap >= 18) {
+        ink.moveTo(end - side * 4, y);
+        ink.lineTo(end - side * 18, y);
+        ink.lineTo(x, anchorY);
+      } else if (gap >= 4) {
+        ink.moveTo(end - side * 4, y);
+        ink.lineTo(x, anchorY);
+      } else {
+        ink.moveTo(end, y);
+        ink.lineTo(x, anchorY);
+      }
       ink.stroke();
       ink.globalAlpha = eased;
       ink.fillRect(x - 2.5, anchorY - 2.5, 5, 5);
@@ -258,14 +290,15 @@ export class HotspotLayer {
     }
   }
 
-  update(on: boolean, camera: Camera, width: number, height: number, free: Rect): void {
+  update(on: boolean, camera: Camera, width: number, height: number, free: Rect, open = false): void {
     this.root.classList.toggle("is-on", on);
     if (!on) return;
     const taken: { x: number; y: number }[] = [];
     for (const s of this.spots) {
       let shown = isShown(s.anchor.object);
       if (shown) {
-        world.copy(s.anchor.local).applyMatrix4(s.anchor.object.matrixWorld);
+        const local = open && s.anchor.openLocal ? s.anchor.openLocal : s.anchor.local;
+        world.copy(local).applyMatrix4(s.anchor.object.matrixWorld);
         shown = isFacing(camera, world, s.anchor.normal);
         world.project(camera);
         const x = ((world.x + 1) / 2) * width;
