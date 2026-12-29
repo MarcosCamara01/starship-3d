@@ -1,5 +1,5 @@
 // Acceptance by real input: clicks, drags and keys, then reads what the page and the clock did.
-// usage: node scripts/clicks.mjs [engine] [camera] [review] [controls] [clearance] [fittings] [panels[:de]] [languages]   (none = all)
+// usage: node scripts/clicks.mjs [engine] [camera] [review] [controls] [clearance] [fittings] [panels[:de]] [languages] [theme]   (none = all)
 import { chromium } from "playwright";
 const browser = await chromium.launch({ args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 let failed = 0;
@@ -543,11 +543,37 @@ async function controls() {
   await page.close();
 }
 
-const suites = { engine, camera, review, controls, clearance, fittings, panels, languages };
+async function theme() {
+  const page = await open({ viewport: { width: 1440, height: 900 } });
+  const url = new URL(page.url());
+  const initial = url.searchParams.get("theme") === "light" ? "light" : "dark";
+  const other = initial === "light" ? "dark" : "light";
+  const verify = async (name, expected) => {
+    const actual = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      color: document.querySelector('meta[name="theme-color"]').content,
+    }));
+    check(name, actual.theme === expected && actual.color === (expected === "dark" ? "#0e0e0d" : "#f2f2f0"));
+  };
+  await verify("initial theme", initial);
+  await page.getByRole("button", { name: `Switch to ${other} mode` }).press("Enter");
+  await verify("keyboard switches theme", other);
+  url.searchParams.delete("theme");
+  await page.goto(url.href);
+  await verify("theme survives navigation", other);
+  url.searchParams.set("theme", initial);
+  await page.goto(url.href);
+  await verify("preview link overrides saved preference", initial);
+  check("preview link preserves preference", await page.evaluate(() => localStorage.getItem("starship.theme")) === other);
+  await page.close();
+}
+
+const suites = { engine, camera, review, controls, clearance, fittings, panels, languages, theme };
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(suites);
-await Promise.all(wanted.map((name) => {
+// Keep the clock checks clear of other suites, especially the nine simultaneous panel views.
+for (const name of wanted) {
   const [suite, lang] = name.split(":");
-  return suites[suite](lang);
-}));
+  await suites[suite](lang);
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
