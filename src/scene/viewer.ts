@@ -148,7 +148,10 @@ export class Viewer {
   /** A state whose model is still being prepared. The old view stays up meanwhile. */
   private waiting: { state: ArchiveState; id: AssemblyId; since: number } | null = null;
 
-  constructor(private readonly container: HTMLElement) {
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly hooks?: { onContextLost?: () => void; onContextRestored?: () => void },
+  ) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
@@ -199,6 +202,8 @@ export class Viewer {
       this.layoutDirty = true;
     });
     this.resizer.observe(container);
+    this.renderer.domElement.addEventListener("webglcontextlost", this.onContextLost);
+    this.renderer.domElement.addEventListener("webglcontextrestored", this.onContextRestored);
     this.unsubscribe = useArchive.subscribe((s) => this.receive(s));
     this.raf = requestAnimationFrame(this.tick);
     this.warmup = new Warmup(
@@ -233,6 +238,9 @@ export class Viewer {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.renderer.domElement.removeEventListener("webglcontextlost", this.onContextLost);
+    this.renderer.domElement.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.warmup.stop();
     this.unsubscribe();
     this.resizer.disconnect();
@@ -240,6 +248,22 @@ export class Viewer {
     this.renderer.dispose();
     this.container.replaceChildren();
   }
+
+  private readonly onContextLost = (event: Event) => {
+    event.preventDefault();
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.warmup.stop();
+    this.hooks?.onContextLost?.();
+  };
+
+  private readonly onContextRestored = () => {
+    this.dirty = true;
+    this.shadowDirty = true;
+    this.last = null;
+    if (!this.raf) this.raf = requestAnimationFrame(this.tick);
+    this.hooks?.onContextRestored?.();
+  };
 
   /* ---------- State ---------- */
 

@@ -280,6 +280,14 @@ export const en = {
     pageDescription: "Interactive 3D cutaway of the full SpaceX Starship V3 stack.",
     /** Accessible name of the 3D canvas. */
     model: "Interactive 3D model of Starship",
+    webgl: {
+      unavailableTitle: "3D view unavailable",
+      unavailableBody:
+        "This browser or device could not start WebGL. Enable hardware acceleration or open the page in a browser with WebGL support.",
+      lostTitle: "3D graphics context lost",
+      lostBody: "The browser released the graphics context for this page. Reload to restart the interactive cutaway.",
+      reload: "Reload page",
+    },
   },
 
   labels: Object.fromEntries(LABELS.map((text) => [text, text])) as { readonly [K in LabelText]: string },
