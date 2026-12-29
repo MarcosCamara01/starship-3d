@@ -91,6 +91,8 @@ function FullscreenButton() {
 
 export function Header() {
   const { ui } = useText();
+  const theme = useArchive((s) => s.theme);
+  const setTheme = useArchive((s) => s.setTheme);
   const part = useArchive((s) => s.part);
   const setOverlay = useArchive((s) => s.setOverlay);
   const burning = useArchive((s) => s.bench.firing && enginesInView(s, { ship: resolveView(s).pose.shipPlume, centerOnly: false }).count > 0);
@@ -120,6 +122,12 @@ export function Header() {
       <div className="card tools" {...tools}>
         <IconButton label={ui.partsIndex} shortcut="I" icon="index" tip="below" onClick={() => setOverlay("index")} />
         <IconButton label={ui.help} shortcut="?" icon="help" tip="below" onClick={() => setOverlay("help")} />
+        <IconButton
+          label={theme === "dark" ? ui.lightMode : ui.darkMode}
+          icon="theme"
+          tip="below"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        />
         <LanguageSelect />
         <FullscreenButton />
       </div>

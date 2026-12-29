@@ -636,7 +636,7 @@ export function createBooster(m: Materials): Booster {
   const fixedEngines = new Instances(m.alloys.parts(raptorExterior("seaLevel", "low", m, false)), fixedSeats.length);
   const tvcUnit = new Group().add(mesh(new CylinderGeometry(0.032, 0.028, 1, 10), m.titanium));
   const tvc = new Instances(m.alloys.parts(tvcUnit), steerableSeats.length * TVC_PHI.length);
-  const plume = new Plume({ exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: allSeats.length });
+  const plume = new Plume(m.darkStudio, { exitRadius: RAPTOR.exitRadius, length: 26, exitY: RAPTOR.y.exit, count: allSeats.length });
   const engineNotes = new Group();
   engines.add(steerableEngines.group, fixedEngines.group, tvc.group, plume.group, engineNotes);
   section("boosterAft").group.add(engines);

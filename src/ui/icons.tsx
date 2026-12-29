@@ -5,6 +5,12 @@ import type { PartId } from "../types";
 const UI = {
   index: <path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z" fill="currentColor" stroke="none" />,
   help: <path d="M7 7.25a3 3 0 1 1 3 3V12.5M10 15.5v.01" />,
+  theme: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 3a7 7 0 0 0 0 14Z" fill="currentColor" />
+    </>
+  ),
   expand: <path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" />,
   contract: <path d="M7.5 3.5v4h-4M16.5 7.5h-4v-4M12.5 16.5v-4h4M3.5 12.5h4v4" />,
   info: (

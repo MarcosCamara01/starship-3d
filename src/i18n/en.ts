@@ -204,6 +204,8 @@ export const en = {
     openPlateTitled: (number: string, title: string) => `Open plate ${number}, ${title}`,
 
     language: "Language",
+    lightMode: "Switch to light mode",
+    darkMode: "Switch to dark mode",
     fullscreen: "Fullscreen",
     exitFullscreen: "Exit fullscreen",
     close: "Close",

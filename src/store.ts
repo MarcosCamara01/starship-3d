@@ -14,6 +14,7 @@ import type {
 } from "./types";
 
 export type MechanicsView = Extract<AssemblyId, "raptor3" | "cluster" | "flapDrive">;
+export type Theme = "dark" | "light";
 export type Overlay = "index" | "help" | "info";
 
 export interface OpenPart {
@@ -23,6 +24,7 @@ export interface OpenPart {
 }
 
 export interface ArchiveState {
+  theme: Theme;
   locale: Locale;
   tab: Tab;
   /** Exterior pills. */
@@ -42,6 +44,7 @@ export interface ArchiveState {
   engineGroup: EngineGroup;
   bench: BenchControls;
 
+  setTheme(theme: Theme): void;
   setLocale(locale: Locale): void;
   setTab(tab: Tab): void;
   setFocus(focus: VehicleFocus): void;
@@ -72,6 +75,7 @@ const REST: BenchControls = {
 
 /** Plain values are set with `useArchive.setState({ focus: "ship" })`; actions exist where a rule applies. */
 export const useArchive = create<ArchiveState>()((set) => ({
+  theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
   locale: initialLocale(),
   tab: "exterior",
   focus: "stack",
@@ -87,6 +91,18 @@ export const useArchive = create<ArchiveState>()((set) => ({
   engineGroup: "all",
   bench: REST,
 
+  setTheme: (theme) => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--page").trim();
+    try {
+      localStorage.setItem("starship.theme", theme);
+    } catch {
+      // Keep the choice for this visit when storage is blocked.
+    }
+    set({ theme });
+  },
   setLocale: (locale) => {
     rememberLocale(locale);
     set({ locale });

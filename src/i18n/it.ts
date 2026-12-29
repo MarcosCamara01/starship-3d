@@ -52,6 +52,8 @@ export const it: Messages = {
     openPlateTitled: (number, title) => `Apri la scheda ${number}, ${title}`,
 
     language: "Lingua",
+    lightMode: "Passa al tema chiaro",
+    darkMode: "Passa al tema scuro",
     fullscreen: "Schermo intero",
     exitFullscreen: "Esci da schermo intero",
     close: "Chiudi",

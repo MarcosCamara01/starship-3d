@@ -71,6 +71,7 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
 export function createMaterials(small = false) {
   const t = createTextures(small ? 1024 : undefined);
   const thermal = { value: 0 };
+  const darkStudio = { value: false };
 
   const steel = metal({
     color: "#ffffff",
@@ -97,6 +98,7 @@ export function createMaterials(small = false) {
     alloys: new Alloys({ cast: t.cast.surface, brushed: t.brushed }, cutFace),
     /** Shared by the ship and the isolated TPS stack. */
     thermal,
+    darkStudio,
     textures: t,
 
     // Vehicle

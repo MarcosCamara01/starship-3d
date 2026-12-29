@@ -52,6 +52,8 @@ export const zh: Messages = {
     openPlateTitled: (number, title) => `打开图版 ${number}，${title}`,
 
     language: "语言",
+    lightMode: "切换到浅色模式",
+    darkMode: "切换到深色模式",
     fullscreen: "全屏",
     exitFullscreen: "退出全屏",
     close: "关闭",

@@ -52,6 +52,8 @@ export const ko: Messages = {
     openPlateTitled: (number, title) => `도판 ${number}, ${title} 열기`,
 
     language: "언어",
+    lightMode: "라이트 모드로 전환",
+    darkMode: "다크 모드로 전환",
     fullscreen: "전체 화면",
     exitFullscreen: "전체 화면 종료",
     close: "닫기",

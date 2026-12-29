@@ -53,6 +53,8 @@ export const fr: Messages = {
     openPlateTitled: (number, title) => `Ouvrir la fiche ${number}, ${title}`,
 
     language: "Langue",
+    lightMode: "Passer au mode clair",
+    darkMode: "Passer au mode sombre",
     fullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
     close: "Fermer",

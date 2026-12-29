@@ -61,6 +61,7 @@ export class LabelLayer {
   private measured = 0;
   private lastMiddle = NaN;
   private stale = false;
+  private repaint = false;
   private colours = { line: "", dot: "" };
 
   constructor(container: HTMLElement) {
@@ -80,14 +81,18 @@ export class LabelLayer {
     this.stale = true;
   }
 
+  refreshColours(): void {
+    const style = getComputedStyle(this.root);
+    this.colours = { line: style.getPropertyValue("--ink"), dot: style.getPropertyValue("--signal") };
+    this.repaint = true;
+  }
+
   private rebuild(labels: readonly LabelAnchor[] | null): void {
     this.source = labels;
     for (const c of this.callouts) c.element.remove();
     this.root.classList.toggle("is-on", labels !== null);
     // A canvas without a size holds no memory.
     this.canvas.width = this.canvas.height = 0;
-    const style = getComputedStyle(this.root);
-    this.colours = { line: style.getPropertyValue("--ink"), dot: style.getPropertyValue("--signal") };
     this.lastMiddle = NaN;
     this.callouts = (labels ?? []).map((anchor) => {
       const element = document.createElement("div");
@@ -174,7 +179,8 @@ export class LabelLayer {
     }, []);
 
     let travelling = false;
-    let redraw = false;
+    let redraw = this.repaint;
+    this.repaint = false;
     const ease = 1 - 0.75 ** Math.min(dt * 60, 10);
     for (const c of rows) {
       c.at = c.at === null || Math.abs(c.row - c.at) < STILL ? c.row : c.at + (c.row - c.at) * ease;
