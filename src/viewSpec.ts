@@ -38,6 +38,9 @@ const EXTERIOR_AZIMUTH = 42;
 /** Looks past the lifted leeward panels into the open side. */
 const EXPLODED_AZIMUTH = 139;
 
+/** The interstage and the booster would hide these engines and keep them from firing. */
+const SHIP_ENGINE_PARTS: readonly PartId[] = ["shipEngineBay", "rvac"];
+
 /** Parts that go through re-entry. With the heat on, the ship shows alone. */
 const ON_SHIP: readonly PartId[] = PART_IDS.slice(0, PART_IDS.indexOf("rvac") + 1);
 
@@ -49,7 +52,7 @@ function resolveScene(s: ArchiveState): Scene {
     const { isolated } = PARTS[id];
     const key = `part:${id}:${placement}:${display}`;
     if (placement === "context") {
-      const alone = s.bench.thermal && ON_SHIP.includes(id);
+      const alone = (s.bench.thermal && ON_SHIP.includes(id)) || SHIP_ENGINE_PARTS.includes(id);
       return {
         stage: { kind: "vehicle", sections: alone ? SHIP_SECTIONS : SECTION_IDS },
         camera: { kind: "part", part: id, cut: display === "cutaway" },
@@ -58,7 +61,8 @@ function resolveScene(s: ArchiveState): Scene {
       };
     }
     if (isolated.kind === "sections") {
-      const azimuth = { closed: 128, cutaway: 160, exploded: EXPLODED_AZIMUTH }[display];
+      const closedAzimuth = id === "aftFlaps" || id === "fwdFlaps" ? EXTERIOR_AZIMUTH : 128;
+      const azimuth = { closed: closedAzimuth, cutaway: 160, exploded: EXPLODED_AZIMUTH }[display];
       return {
         stage: { kind: "vehicle", sections: isolated.ids },
         camera: { kind: "fit", azimuth, elevation: 12 },
