@@ -250,7 +250,7 @@ async function languages() {
       store.getState().openPart("raptor3");
       store.setState((s) => ({ labels: true, bench: { ...s.bench, firing: true } }));
     });
-    await page.waitForTimeout(3500);
+    await page.waitForFunction(() => window.__archive.viewer.simulation.telemetry().spool >= 0.9999, null, { timeout: 10_000 });
     const read = () => page.evaluate(() => ({
       tabs: document.querySelector(".tabs").innerText,
       plate: document.querySelector(".sheet h2").innerText,
