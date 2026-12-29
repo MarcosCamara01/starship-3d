@@ -37,7 +37,7 @@ export type EngineDetail = "low" | "mid" | "high";
  * Closed Raptor 3, ready to be cast and drawn many times. Origin is the gimbal pivot, nozzle along -y.
  * It shares its contours with the isolated Raptor assembly, so both read as the same engine.
  */
-export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materials): Group {
+export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materials, steerable = true): Group {
   const g = new Group();
   const e = engineMaterials(m);
   const high = detail === "high";
@@ -112,8 +112,10 @@ export function raptorExterior(kind: EngineKind, detail: EngineDetail, m: Materi
   tube(coolantReturnPath(), 0.027, m.ch4Line);
   if (high) tube(loxTapPath(), 0.014, m.machined);
 
-  for (const phi of TVC_PHI) {
-    g.add(rod(polar(phi, 0.2, TVC_BRACKET.y), polar(phi, TVC_BRACKET.radius, TVC_BRACKET.y), 0.03, m.titanium, high ? 20 : 8));
+  if (steerable) {
+    for (const phi of TVC_PHI) {
+      g.add(rod(polar(phi, 0.2, TVC_BRACKET.y), polar(phi, TVC_BRACKET.radius, TVC_BRACKET.y), 0.03, m.titanium, high ? 20 : 8));
+    }
   }
 
   if (detail !== "low") {

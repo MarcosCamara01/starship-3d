@@ -56,7 +56,7 @@ interface EngineModel {
 /** One sectioned engine. Sea-level and vacuum versions share everything above the nozzle joint. */
 export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, steerable: boolean): EngineModel {
   const e = engineMaterials(m);
-  const foundry = new Foundry(e.casing.roughnessMap, [e.hotWall]);
+  const foundry = new Foundry(e.casing.roughnessMap, [e.hotWall], [e.extension]);
   const openings = new Openings(foundry);
   const context: BuildContext = { m, e, foundry, openings, spread: layout.spread, steerable };
 

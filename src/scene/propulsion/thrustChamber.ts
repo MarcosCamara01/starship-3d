@@ -140,8 +140,8 @@ interface WallParts {
 export function combustionChamber({ m, e, openings }: BuildContext, kind: Bell): WallParts {
   const wall = chamberWall(kind);
   const inner = offset(wall, REGEN.skin + REGEN.channel + 0.0004);
-  inner[0] = [inner[0]![0], -1.121];
-  inner[inner.length - 1] = [inner[inner.length - 1]![0], NOZZLE_JOINT + 0.001];
+  inner[0] = [inner[0]![0], -1.1201];
+  inner[inner.length - 1] = [inner[inner.length - 1]![0], NOZZLE_JOINT + 0.0001];
   return {
     jacket: openings.add(
       CASING_CUT,
@@ -177,7 +177,7 @@ export function nozzle({ m, e, openings }: BuildContext, kind: Bell, halves: Ope
     : { skin: e.channelFloor, wet: e.linerWall, cap: m.copper };
   const channels = kind === "vacuum" ? 84 : 100;
   const rim = nozzleWall(kind)[34]![1] + 0.016;
-  const top = NOZZLE_JOINT - 0.001;
+  const top = NOZZLE_JOINT - 0.0001;
   const upper = nozzleWall(kind, 14, top, middle);
   const lower = nozzleWall(kind, 22, middle, rim);
   const whole = [...upper, ...lower.slice(1)];

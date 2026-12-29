@@ -41,7 +41,7 @@ export const loxPumpOuter = (steps = 5): P2[] =>
 export const loxPreburnerOuter = (steps = 5): P2[] =>
   fillet(
     [
-      [0.262, -0.501],
+      [0.262, -0.5001],
       [0.262, -0.519],
       [0.24, -0.525, 0.012],
       [0.224, -0.575, 0.06],
@@ -49,7 +49,7 @@ export const loxPreburnerOuter = (steps = 5): P2[] =>
       [0.236, -0.86, 0.04],
       [0.236, -0.955, 0.014],
       [0.262, -0.966],
-      [0.262, -0.984],
+      [0.262, -0.9849],
     ],
     steps,
   );
@@ -68,7 +68,7 @@ export const injectorOuter = (steps = 4): P2[] =>
 export const chamberJacketOuter = (steps = 6): P2[] =>
   fillet(
     [
-      [0.262, -1.121],
+      [0.262, -1.1201],
       [0.262, -1.141],
       [0.246, -1.147, 0.01],
       [0.25, -1.2, 0.03],
@@ -78,7 +78,7 @@ export const chamberJacketOuter = (steps = 6): P2[] =>
       [0.176, -1.72, 0.05],
       [0.205, -1.796, 0.03],
       [0.236, -1.8],
-      [0.236, NOZZLE_JOINT + 0.001],
+      [0.236, NOZZLE_JOINT + 0.0001],
     ],
     steps,
   );
@@ -90,7 +90,7 @@ export function chamberWall(kind: Bell, steps = 16): P2[] {
     return [throatRadius + (chamberRadius - throatRadius) * (0.5 + 0.5 * Math.cos(Math.PI * t)), -1.44 + (y.throat + 1.44) * t];
   });
   const joint = bellAt(NOZZLE_JOINT, kind);
-  const points: P2[] = [[chamberRadius, -1.121], [chamberRadius, -1.3], ...converge.slice(0, -1)];
+  const points: P2[] = [[chamberRadius, -1.1201], [chamberRadius, -1.3], ...converge.slice(0, -1)];
   return [...points, ...fillet([[throatRadius + 0.0005, y.throat + 0.012], [throatRadius, y.throat, 0.06], [joint, NOZZLE_JOINT]], 6)];
 }
 
@@ -220,7 +220,7 @@ export function ch4PumpInner(): (phi: number) => P2[] {
 export const ch4PreburnerOuter = (steps = 5): P2[] =>
   fillet(
     [
-      [0.148, -0.766],
+      [0.148, -0.7651],
       [0.148, -0.781],
       [0.132, -0.787, 0.01],
       [0.128, -0.83, 0.03],
@@ -235,7 +235,7 @@ export const ch4PreburnerOuter = (steps = 5): P2[] =>
 export const ch4EndOuter = (steps = 6): P2[] =>
   fillet(
     [
-      [0.148, -1.127],
+      [0.148, -1.1261],
       [0.148, -1.142],
       [0.126, -1.148, 0.012],
       [0.118, -1.21, 0.05],
