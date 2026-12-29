@@ -278,7 +278,7 @@ export class Viewer {
     this.scene.environment = null;
     for (const target of this.environments.values()) target.dispose();
     this.environments.clear();
-    this.floor.ground.dispose();
+    this.floor.hall.dispose();
   }
 
   private setTheme(theme: Theme): void {
@@ -656,7 +656,8 @@ export class Viewer {
     offset.y = Math.abs(wantY - offset.y) < UNSEEN ? wantY : offset.y + (wantY - offset.y) * k;
     const reach = camera.position.distanceTo(this.controls.target);
     const near = Math.max(0.01, reach * 0.02);
-    const far = reach * 6 + this.bounds.getSize(boxSize).length() * 3;
+    const hall = this.floor.hall.group.visible ? this.floor.hall.side : 0;
+    const far = reach * 6 + this.bounds.getSize(boxSize).length() * 3 + hall;
     const lens = [near, far, camera.fov, width, height, offset.x, offset.y] as const;
     if (lens.every((value, i) => value === this.lens[i])) return;
     this.lens = lens;
@@ -711,6 +712,7 @@ export class Viewer {
     this.controls.update();
     this.aim(dt);
 
+    if (this.floor.hall.light(dt, this.reducedMotion.matches)) this.dirty = true;
     const posed = this.dirty || differs(frame, this.drawn, SHAPE) || differs(frame, this.drawn, GLOW);
     const redraw = posed || this.drift() > UNSEEN;
     if (redraw) this.draw(frame, posed);
@@ -738,7 +740,7 @@ export class Viewer {
       this.view.stage.kind === "assembly" &&
       (this.view.stage.id === "raptor3" || this.view.stage.id === "rvac" || this.view.stage.id === "cluster");
     const plume = Math.max(frame.shipPlume, frame.boosterPlume, hasAssemblyPlume ? frame.power : 0);
-    this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
+    this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)), frame.thermal);
     const dimmed = this.materials.darkStudio.value && !inside && this.view.stage.kind === "vehicle" ? 1 - frame.thermal : 0;
     this.floor.falloff.color.setScalar(1 - 0.42 * dimmed);
     this.renderer.render(this.scene, this.camera);

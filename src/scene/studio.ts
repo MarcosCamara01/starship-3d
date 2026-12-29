@@ -28,7 +28,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { Theme } from "../store";
-import { Ground } from "./ground";
+import { Hall } from "./hall";
 
 /**
  * An environment map lights the nose and the engines alike, 124 m apart. Floodlights at the foot do not.
@@ -167,7 +167,8 @@ export class StudioFloor {
   readonly group = new Group();
   /** Share of the light that reaches the top of the model. */
   readonly falloff = new Fog("#ffffff", 0, 1);
-  readonly ground: Ground;
+  readonly hall: Hall;
+  private bench = false;
   readonly key = new DirectionalLight("#fff6ea", 2.1);
   private readonly fill = new HemisphereLight("#ffffff", "#d8d2c8", 0.35);
   private readonly darkStudio = { value: false };
@@ -208,15 +209,16 @@ export class StudioFloor {
     this.blob = new Mesh(plane, new MeshBasicMaterial({ map: contactBlob(), transparent: true, depthWrite: false }));
     this.blob.renderOrder = -1;
     this.shadowPlane.renderOrder = -2;
-    this.ground = new Ground(plane);
+    this.hall = new Hall(plane);
     this.shadowPlane.material.fog = this.blob.material.fog = false;
-    this.group.add(this.fill, this.key, this.key.target, this.ground.mesh, this.shadowPlane, this.blob);
+    this.group.add(this.fill, this.key, this.key.target, this.hall.group, this.shadowPlane, this.blob);
   }
 
   /** On the dark bench a part gets even light. The vehicle stands in the dark, lit from one side. */
   setTheme(theme: Theme, bench: boolean): void {
     const dark = theme === "dark";
-    this.darkStudio.value = dark;
+    this.darkStudio.value = this.hall.group.visible = dark;
+    this.bench = bench;
     this.key.color.set(dark ? "#fffcf8" : "#fff6ea");
     this.key.intensity = dark ? 2.2 : 2.1;
     this.fill.intensity = dark ? (bench ? 0.4 : 0.06) : 0.35;
@@ -239,7 +241,7 @@ export class StudioFloor {
     this.shadowPlane.scale.setScalar(reach * 8);
     this.blob.position.set(cx, floor + reach * 0.0008, cz);
     this.blob.scale.set(w * 1.75 + reach * 0.05, 1, d * 1.75 + reach * 0.05);
-    this.ground.fit(bounds, floor - reach * 0.0004, reach * 0.95);
+    this.hall.fit(bounds, floor - reach * 0.0004, this.bench);
     this.falloff.near = bounds.min.y;
     this.falloff.far = bounds.max.y;
     const cy = (bounds.min.y + bounds.max.y) / 2;
@@ -263,12 +265,14 @@ export class StudioFloor {
     this.key.shadow.bias = (-0.00076 * reach) / (cam.far - cam.near);
   }
 
-  /** The floor clears away under a firing engine, so the plume never appears to hit paper. */
-  fade(amount: number): void {
+  /**
+   * The floor clears away under a firing engine, so the plume never appears to hit paper. The walls of the dark
+   * hall go with it, and also during re-entry, which happens nowhere near a hall.
+   */
+  fade(amount: number, thermal: number): void {
     this.blob.material.opacity = amount;
     this.shadowPlane.material.opacity = this.shadowOpacity * amount;
     this.blob.visible = this.shadowPlane.visible = amount > 0.01;
-    this.ground.fade(amount);
-    this.ground.mesh.visible = this.darkStudio.value && amount > 0.01;
+    this.hall.fade(amount, amount * (1 - thermal));
   }
 }
