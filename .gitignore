@@ -4,3 +4,10 @@ shots
 decisions.tsv
 .env*
 !.env.example
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+AGENTS.local.md
+.claude/
+.cursor/
+.agents/
