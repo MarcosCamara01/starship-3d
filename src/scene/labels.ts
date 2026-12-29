@@ -154,6 +154,18 @@ export class LabelLayer {
 
     let travelling = false;
     let redraw = false;
+    const ease = 1 - 0.75 ** Math.min(dt * 60, 10);
+    for (const c of rows) {
+      c.at = c.at === null || Math.abs(c.row - c.at) < STILL ? c.row : c.at + (c.row - c.at) * ease;
+    }
+    // Keep eased positions clear of newly-snapped or swapped neighbours on every frame.
+    rows.forEach((c, i) => {
+      c.at = Math.max(c.at!, free.top + 12, ...rows.slice(0, i).filter((o) => collide(o, c)).map((o) => o.at! + pitch));
+    });
+    rows.reduceRight<Callout[]>((below, c) => {
+      c.at = Math.min(c.at!, free.bottom - 12, ...below.filter((o) => collide(o, c)).map((o) => o.at! - pitch));
+      return [...below, c];
+    }, []);
     for (const side of [-1, 1] as const) {
       const column = rows.filter((c) => c.side === side);
       const widest = Math.max(0, ...column.map((c) => c.width));
@@ -162,18 +174,17 @@ export class LabelLayer {
       const shared =
         side === -1 ? Math.max(free.left + widest, Math.min(...xs) - 90) : Math.min(free.right - widest, Math.max(...xs) + 90);
       for (const c of column) {
-        c.at = c.at === null || Math.abs(c.row - c.at) < STILL ? c.row : c.at + (c.row - c.at) * 0.25;
-        travelling ||= c.at !== c.row;
+        travelling ||= Math.abs(c.at! - c.row) >= STILL;
         // The end of the label that faces the model.
         const edge = narrow ? (side === -1 ? free.left + c.width : free.right - c.width) : shared;
         const left = side === -1 ? edge - c.width : edge;
         const [end, y, x, anchorY] = c.line;
-        const moved = Math.max(Math.abs(edge - end), Math.abs(c.at - y), Math.abs(c.x - x), Math.abs(c.y - anchorY), Math.abs(left - c.left));
+        const moved = Math.max(Math.abs(edge - end), Math.abs(c.at! - y), Math.abs(c.x - x), Math.abs(c.y - anchorY), Math.abs(left - c.left));
         // NaN, for a label that was never placed, must count as a move.
         if (moved < STILL) continue;
-        c.line = [edge, c.at, c.x, c.y];
+        c.line = [edge, c.at!, c.x, c.y];
         c.left = left;
-        c.element.style.transform = `translate(${left.toFixed(1)}px, ${(c.at - 11).toFixed(1)}px)`;
+        c.element.style.transform = `translate(${left.toFixed(1)}px, ${(c.at! - 11).toFixed(1)}px)`;
         redraw = true;
       }
     }
