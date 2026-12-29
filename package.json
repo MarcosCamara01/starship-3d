@@ -2,6 +2,20 @@
   "name": "starship-3d",
   "private": true,
   "version": "1.0.0",
+  "description": "Interactive 1:1 3D technical cutaway of SpaceX Starship V3 built with procedural Three.js, React, and TypeScript.",
+  "homepage": "https://starship.marcoscamara.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MarcosCamara01/starship-3d.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MarcosCamara01/starship-3d/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Marcos Cámara",
+    "url": "https://www.marcoscamara.com"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --port 5191 --strictPort",
