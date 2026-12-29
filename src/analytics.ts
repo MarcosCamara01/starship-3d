@@ -6,7 +6,7 @@ export async function startAnalytics(key: string) {
   const viewport = matchMedia("(width <= 760px) and (aspect-ratio <= 4/3)").matches ? "mobile" : "desktop";
   const [{ default: posthog }] = await Promise.all([import("posthog-js"), import("posthog-js/dist/web-vitals")]);
   posthog.init(key, {
-    api_host: import.meta.env.VITE_POSTHOG_HOST?.trim() || (import.meta.env.DEV ? "https://eu.i.posthog.com" : "/ingest"),
+    api_host: import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com",
     ui_host: "https://eu.posthog.com",
     persistence: "memory",
     cookieless_mode: "always",
