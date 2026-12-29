@@ -257,14 +257,14 @@ export function createTps(m: Materials): Assembly {
 
   const hat: XZ[] = [[-0.056, 0], [-0.029, 0], [-0.018, -0.046], [0.018, -0.046], [0.029, 0], [0.056, 0]];
   for (const z of [-0.45, -0.15, 0.15, 0.45]) {
-    const stringer = sectioned(plate(hat, 0.003, PLATE.x0, PLATE.x1), m.stringer, m.cutFace);
+    const stringer = sectioned(plate(hat, 0.003, PLATE.x0, PLATE.x1, ["y0", "y1"]), m.stringer, m.cutFace);
     lengthwise(stringer.geometry);
-    stringer.position.set(0, Y.skin - 0.0006, z);
+    stringer.position.set(0, Y.skin, z);
     trees.frame.add(stringer);
   }
-  const channel: XZ[] = [[0.05, -0.061], [0, -0.061], [0, -0.15], [0.05, -0.15]];
+  const channel: XZ[] = [[0.05, -0.058], [0, -0.058], [0, -0.15], [0.05, -0.15]];
   for (const x of [-0.52, 0.38]) {
-    const frame = sectioned(plate(channel, 0.005, -PLATE.z, PLATE.z).rotateX(-Math.PI / 2), m.stringer, m.cutFace);
+    const frame = sectioned(plate(channel, 0.005, -PLATE.z, PLATE.z, ["y0", "y1"]).rotateX(-Math.PI / 2), m.stringer, m.cutFace);
     frame.position.x = x;
     trees.frame.add(frame);
   }

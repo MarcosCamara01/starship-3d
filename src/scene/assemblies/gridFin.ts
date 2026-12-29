@@ -1,4 +1,4 @@
-import { Group, Vector3 } from "three";
+import { Group, Vector3, type Material } from "three";
 import { RADIUS } from "../../dimensions";
 import type { Assembly } from "../../types";
 import { catchPoint, FIN_INSET, GRID_FIN, gridFinLattice } from "../gridFin";
@@ -82,8 +82,9 @@ function buildHull(m: Finishes): Group {
   }
   for (const z of [-0.96, 0.96]) {
     const hat: XZ[] = [[-0.05, 0], [-0.026, 0], [-0.016, -0.045], [0.016, -0.045], [0.026, 0], [0.05, 0]];
-    for (const [y0, y1] of [[-halfHeight, -FRAME_Y - 0.007], [-FRAME_Y + 0.007, FRAME_Y - 0.007], [FRAME_Y + 0.007, halfHeight]] as const) {
-      const s = sectioned(plate(hat, 0.004, y0, y1), m.sheet, m.cutFace);
+    // Only the ends on the edge of the patch are cuts. The others butt against a frame.
+    for (const [y0, y1, cut] of [[-halfHeight, -FRAME_Y - 0.007, ["y0"]], [-FRAME_Y + 0.007, FRAME_Y - 0.007, []], [FRAME_Y + 0.007, halfHeight, ["y1"]]] as const) {
+      const s = sectioned(plate(hat, 0.004, y0, y1, cut), m.sheet, m.cutFace);
       s.rotation.y = Math.PI / 2 - z / RADIUS;
       s.position.set(Math.cos(z / RADIUS) * inside - RADIUS, 0, Math.sin(z / RADIUS) * inside);
       g.add(s);
@@ -255,9 +256,16 @@ export function createGridFin(shared: Materials): Assembly {
   const open = { from: 22, to: 74 };
   const caseKept = new Group();
   const caseOff = new Group();
-  const rim = (path: XZ[]) => sectioned(plate(path, 0.012, CASE.bottom + 0.0005, CASE.top - 0.0125), m.castDark, m.cutFace);
-  caseKept.add(rim(outer.slice(0, open.from + 1)), rim(outer.slice(open.to)));
-  caseOff.add(rim(outer.slice(open.from, open.to + 1)));
+  const wall = (outline: XZ[], thickness: number, y0: number, y1: number, material: Material) => {
+    const piece = (path: XZ[], cut: ("start" | "end")[]) => sectioned(plate(path, thickness, y0, y1, cut), material, m.cutFace);
+    return {
+      kept: [piece(outline.slice(0, open.from + 1), ["end"]), piece(outline.slice(open.to), ["start"])],
+      off: piece(outline.slice(open.from, open.to + 1), ["start", "end"]),
+    };
+  };
+  const rim = wall(outer, 0.012, CASE.bottom + 0.0005, CASE.top - 0.0125, m.castDark);
+  caseKept.add(...rim.kept);
+  caseOff.add(rim.off);
   caseKept.add(mesh(prism(outer.slice(0, -1), CASE.top - 0.012, CASE.top - 0.0005, { holes: [circle(0.3, 64)] }), m.castDark));
   caseKept.add(mesh(revolve(ring(0.0445, 0.07, CASE.top - 0.03, CASE.top - 0.0125), { segments: 40 }), m.brass, pivot));
   const backPlate = new Group();
@@ -288,9 +296,9 @@ export function createGridFin(shared: Materials): Assembly {
   const shell = shroudOutline(0);
   const canKept = new Group();
   const canOff = new Group();
-  const side = (path: XZ[]) => sectioned(plate(path, 0.014, can.bottom + 0.0005, can.top), m.sheet, m.cutFace);
-  canKept.add(side(shell.slice(0, open.from + 1)), side(shell.slice(open.to)));
-  canOff.add(side(shell.slice(open.from, open.to + 1)));
+  const side = wall(shell, 0.014, can.bottom + 0.0005, can.top, m.sheet);
+  canKept.add(...side.kept);
+  canOff.add(side.off);
   canOff.add(mesh(prism(shell.slice(0, -1), can.bottom - 0.016, can.bottom, { bevel: 0.003 }), m.sheet));
   for (const y of [-0.42, -0.98, can.bottom + 0.06]) {
     const band = shroudOutline(0.012);
@@ -304,12 +312,12 @@ export function createGridFin(shared: Materials): Assembly {
   machine.add(shaft, bull, front.group, rear.group, housing.group, gearCase, rearCover, retainer, servo.root, shroud);
 
   const callouts = new Callouts()
-    .add("Waffle Lattice", fin, [4.1, GRID_FIN.depth / 2, -0.9])
+    .add("Waffle Lattice", fin, [4.55, GRID_FIN.depth / 2, -0.9])
     .add("Knife-Edge Webs", fin, [2.9, GRID_FIN.depth * 0.45, 0.7])
-    .add("Fin Hub", fin, [0.77, 0.24, 0.24])
+    .add("Fin Hub", fin, [0.85, 0.184, 0.282])
     .add("Booster Hull Patch", root, [-0.02, 1.1, -0.6])
-    .add("Integrated Catch Point", root, [0.7, -0.74, 0.2])
-    .add("Internal Fin Drive", shroud, [0.545, -1.1, 0])
+    .add("Integrated Catch Point", root, [0.638, -0.735, 0.205])
+    .add("Internal Fin Drive", shroud, [0.545, -1.1, 0], { exploded: [-0.539, -0.797, 0.533], closed: [-0.539, -0.797, 0.533] })
     .add("Fin Shaft", shaft, [-0.2, -0.42, 0.18], { exploded: [-0.2, -0.2, 0.18], closed: null })
     .add("Main Bearing", front.group, [-0.2, -0.2, 0.25], { exploded: [-0.25, -0.2, 0.25], closed: null })
     .add("Bearing Housing", housing.group, [0.1, -0.4, 0.41], { exploded: [-0.2, -0.4, 0.38], closed: null })
@@ -342,7 +350,7 @@ export function createGridFin(shared: Materials): Assembly {
       servo.update(-pinion, cut, apart);
 
       fin.position.x = 1.4 * apart - FIN_INSET;
-      shaft.position.y = 1.2 * apart;
+      shaft.position.y = 0.78 * apart;
       front.group.position.y = -0.1 * apart;
       housing.group.position.y = -0.42 * apart;
       rear.group.position.y = -0.72 * apart;

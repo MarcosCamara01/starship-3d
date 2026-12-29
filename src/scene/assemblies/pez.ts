@@ -10,7 +10,7 @@ import { splines } from "../mechanisms/gears";
 import { motorCasing, motorCover, type MotorSpec } from "../mechanisms/motor";
 import { satelliteParts } from "../mechanisms/satellite";
 import { Section, SectionBuilder, type Wedge } from "../mechanisms/section";
-import { block, bolts, circle, prism, type XZ } from "../mechanisms/solids";
+import { block, bolts, circle, prism, sectioned, type XZ } from "../mechanisms/solids";
 
 /**
  * A slice of the payload bay with its slot facing +z. Satellites hang on chain dogs, drop one pitch at a
@@ -71,17 +71,9 @@ function buildHull(b: SectionBuilder, m: Finishes): void {
   const [cutFrom, cutTo] = [WEDGE.center - WEDGE.width / 2, WEDGE.center + WEDGE.width / 2];
   b.solid(ring(inner, R, 0, SLOT.bottom), m.steel, m.cutFace, 192);
   b.solid(ring(inner, R, SLOT.top, HULL.height), m.steel, m.cutFace, 192);
-  const band = (from: number, to: number) => {
-    const o = mesh(revolve(ring(inner, R, SLOT.bottom, SLOT.top), { start: from, sweep: to - from, segments: 192 }), m.steel);
-    return o;
-  };
+  const band = (from: number, to: number) => sectioned(revolve(ring(inner, R, SLOT.bottom, SLOT.top), { start: from, sweep: to - from, segments: 192 }), m.steel, m.cutFace);
   b.kept.add(band(SLOT.half, cutFrom), band(cutTo, TAU - SLOT.half));
   b.removed.add(band(cutFrom, cutTo));
-  for (const side of [cutFrom, cutTo]) {
-    const o = mesh(prism([[0, inner], [0, R], [0.002, R], [0.002, inner]], SLOT.bottom, SLOT.top), m.cutFace);
-    o.rotation.y = side + (side === cutFrom ? 0.0001 : -0.0006);
-    b.kept.add(o);
-  }
   // Red edges where the slice was taken from the ship.
   b.solid(ring(inner, R, HULL.height + 0.0005, HULL.height + 0.004), m.cutFace, m.cutFace, 192);
 
@@ -98,7 +90,7 @@ function buildHull(b: SectionBuilder, m: Finishes): void {
     return g;
   });
   // Heat-shield tiles cover the half away from the slot.
-  const tiles = (from: number, to: number) => mesh(revolve(ring(R + 0.004, R + 0.05, 0, HULL.height), { start: from, sweep: to - from, segments: 192 }), m.tps);
+  const tiles = (from: number, to: number) => sectioned(revolve(ring(R + 0.004, R + 0.05, 0, HULL.height), { start: from, sweep: to - from, segments: 192 }), m.tps, m.cutFace);
   b.removed.add(tiles(degrees(100), cutTo));
   b.kept.add(tiles(cutTo, degrees(260)));
 
@@ -391,13 +383,13 @@ export function createPez(shared: Materials): Assembly {
     .add("Payload Bay Hull", hull.group, polar(degrees(-30), RADIUS, 4.3).toArray())
     .add("Dispenser Slot", hull.group, polar(degrees(-20), RADIUS, 1.37).toArray())
     .add("Slot Door", door, polar(degrees(50), 4.3, 1.9).toArray(), { closed: null })
-    .add("Starlink V3 Stack", stack.group, [3.5, EXIT + PITCH * 4 + 0.12, 0.35], { exploded: [3.5, EXIT + PITCH * 5 + 0.12, 1.4], closed: null })
+    .add("Starlink V3 Stack", stack.group, [3.5, 2.299, -0.392], { exploded: [3.5, EXIT + PITCH * 5 + 0.12, 1.4], closed: null })
     .add("Phased-Array Panels", topSatellite, [2.9, 0.19, -0.9], { closed: [1.9, 0.19, -1.2] })
     .add("Folded Solar Wing", topSatellite, [-2, 0.19, 0.4], { exploded: [-2.4, 0.12 - PITCH * 2.5, 1.5] })
     .add("Chain Hoist", right.root, [CHAIN_X + 0.14, 2.7, 0.9], { closed: null })
     .add("Support Dog", right.root, [CHAIN_X + 0.3, EXIT + PITCH * 2, -0.9], { closed: null })
     .add("Hoist Motor", right.root, [CHAIN_X + 0.1, RUN.bottom, -1.35], { closed: null })
-    .add("Exit Roller Track", base, [3.2, EXIT, 2.4]);
+    .add("Exit Roller Track", base, [3.284, EXIT - 0.085, 1.459], { closed: null });
 
   return {
     root,

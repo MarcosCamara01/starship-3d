@@ -7,7 +7,7 @@ import { Callouts } from "../propulsion/callouts";
 import { buildEngine, type EngineLayout } from "../propulsion/engine";
 import { engineMaterials } from "../propulsion/engineMaterials";
 import { CASING_CUT } from "../propulsion/powerheads";
-import { bellAt, MANIFOLD_Y, manifoldRadius, REGEN_TOTAL, RVAC_RING_Y } from "../propulsion/profiles";
+import { MANIFOLD_Y, manifoldRadius, nozzleOuter, RVAC_RING_Y, splitAt } from "../propulsion/profiles";
 import { fillet, shell } from "../propulsion/shapes";
 
 const HEAD = [0, 0.55] as const;
@@ -47,10 +47,10 @@ export function createRvac(m: Materials): Assembly {
   const e = engineMaterials(m);
 
   // Rings slide off towards the throat, where the bell is narrower, and gather above it.
+  const bell = nozzleOuter("vacuum", 40);
   const rings = RVAC_RING_Y.map((y, i) => {
-    const r = bellAt(y, "vacuum") + REGEN_TOTAL;
-    const slope = (bellAt(y - 0.02, "vacuum") - bellAt(y + 0.02, "vacuum")) / 0.04;
-    const foot = (dy: number) => r + 0.0006 - dy * slope;
+    const foot = (dy: number) => (splitAt(bell, y + dy)[1][0]?.[0] ?? 0) + 0.0005;
+    const r = foot(0);
     const ring = context.openings.add(CASING_CUT, (s) => {
       const outer = fillet([
         [foot(0.034), y + 0.034],
@@ -72,18 +72,19 @@ export function createRvac(m: Materials): Assembly {
 
   const callouts = new Callouts()
     .add("Fixed Thrust Mount", x.mount, [0, 0.11, 0.168])
-    .add("LOX Powerhead", lox.pump, [0.15, -0.43, 0.2])
-    .add("CH4 Powerhead", ch4.pump, [0.08, -0.7, 0.15])
+    .add("LOX Powerhead", lox.pump, [0.237, -0.417, -0.036])
+    .add("CH4 Powerhead", ch4.pump, [0.16, -0.739, 0.008])
     .add("Coaxial Injector", x.injector, [-0.03, -1.05, 0.13], "open")
     .add("Coolant Return", x.coolantReturn, [0.323, -1.01, 0.158])
     .add("Main Injector", x.injector, [-0.03, -1.05, 0.24], "closed")
-    .add("Combustion Chamber", x.chamber.liner, [-0.15, -1.33, 0.1])
+    .add("Combustion Chamber", x.chamber.jacket, [-0.1, -1.36, 0.19], "closed")
+    .add("Combustion Chamber", x.chamber.liner, [0.164, -1.345, 0.097], "open")
     .add("Coolant Manifold", x.nozzle.jacket.children[0] ?? x.nozzle.jacket, polar((100 * Math.PI) / 180, manifoldRadius("vacuum"), MANIFOLD_Y.vacuum))
-    .add("Cooling Channels", x.nozzle.liner, [0.62, -3.3, 0.62], "open")
-    .add("Nickel-Alloy Bell", x.nozzle.liner, [-0.48, -3.76, 0.88], "open")
+    .add("Cooling Channels", x.nozzle.liner, [0.806, -3.421, 0.498], "open")
+    .add("Nickel-Alloy Bell", x.nozzle.jacket.children[0] ?? x.nozzle.jacket, [1.109, -3.973, -0.053], "open")
     .add("Vacuum Bell Exit", x.nozzle.liner, [0.98, -RVAC.length + 0.05, 0.56]);
   const ring = rings[1];
-  if (ring) callouts.add("Stiffening Rings", ring, [-0.94, RVAC_RING_Y[1], 0.42]);
+  if (ring) callouts.add("Stiffening Rings", ring, [1.037, -3.684, 0.207]);
   return {
     root: x.root,
     labels: callouts.labels,

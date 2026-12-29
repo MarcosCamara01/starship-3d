@@ -6,7 +6,7 @@ import type { Materials } from "../materials";
 import { Callouts } from "../mechanisms/callouts";
 import { finishes, type Finishes } from "../mechanisms/finishes";
 import { Section, type SectionBuilder, type Wedge } from "../mechanisms/section";
-import { bolts, prism, type XZ } from "../mechanisms/solids";
+import { bolts, prism, sectioned, type XZ } from "../mechanisms/solids";
 
 /** y = 0 is the weld to the methane tank of the booster and y = 2.3 the staging plane. */
 const HEIGHT = 2.3;
@@ -21,7 +21,8 @@ const EDGE = WEDGE.center - WEDGE.width / 2;
 const SLIDE = 2.2;
 
 const TRUSS_RADIUS = 4.36;
-const FOOT_RADIUS = 4.46;
+/** Pin through the clevis at the foot of each pair of struts. */
+const FOOT_PIN = { r: 4.47, y: 0.3 } as const;
 /** Lower edge of the ring under the ship. */
 const CROWN = 1.99;
 /** Top of the methane tank. The steel plates over it are the only thing between it and the ship engines. */
@@ -54,19 +55,28 @@ function buildLower(b: SectionBuilder, m: Finishes): void {
 function buildTruss(b: SectionBuilder, m: Finishes): void {
   b.solid(ring(4.3, 4.415, 0.037, 0.12), m.forged, m.cutFace, 192);
   b.solid(ring(4.285, 4.405, CROWN - 0.08, CROWN - 0.002), m.forged, m.cutFace, 192);
-  // Two bold tubes rise from every foot and lean to the heads half a bay away.
+  // Two tubes rise from every foot and lean to the heads half a bay away. Each is swaged down to an eye on the pin.
   b.around(BAYS, EDGE + BAY / 2, () => {
     const g = new Group();
     for (const side of [-1, 1]) {
-      const foot = polar(side * 0.024, FOOT_RADIUS, 0.2);
+      const foot = polar(side * 0.028, FOOT_PIN.r, FOOT_PIN.y);
       const top = polar((side * BAY) / 2 - side * 0.045, TRUSS_RADIUS, CROWN - 0.12);
-      g.add(rod(foot, top, 0.09, m.sheet, 24));
+      const along = (t: number) => foot.clone().lerp(top, t);
+      g.add(
+        rod(along(0.03), along(0.1), 0.042, m.sheet, 24),
+        rod(along(0.1), along(0.26), 0.042, m.sheet, 24, 0.09),
+        rod(along(0.26), along(0.84), 0.09, m.sheet, 24),
+        rod(along(0.84), top, 0.09, m.sheet, 24, 0.055),
+      );
+      const eye = mesh(revolve(ring(0.0355, 0.075, -0.042, 0.042), { segments: 28 }), m.forged, foot);
+      eye.rotation.z = Math.PI / 2;
+      g.add(eye);
       const cap = mesh(revolve(ring(0, 0.115, CROWN - 0.16, CROWN - 0.079), { segments: 28 }), m.forged, [top.x, 0, top.z]);
       g.add(cap);
-      g.add(mesh(prism([[side * 0.235 - 0.022, 4.36], [side * 0.235 + 0.022, 4.36], [side * 0.235 + 0.022, 4.55], [side * 0.235 - 0.022, 4.55]], 0.102, 0.52, { bevel: 0.006 }), m.castDark));
+      g.add(mesh(prism([[side * 0.235 - 0.022, 4.36], [side * 0.235 + 0.022, 4.36], [side * 0.235 + 0.022, 4.55], [side * 0.235 - 0.022, 4.55]], 0.102, 0.42, { bevel: 0.006 }), m.castDark));
     }
     g.add(mesh(prism([[-0.257, 4.425], [0.257, 4.425], [0.257, 4.55], [-0.257, 4.55]], 0.102, 0.17, { bevel: 0.006 }), m.castDark));
-    const pin = mesh(revolve(ring(0, 0.035, -0.29, 0.29), { segments: 20 }), m.bearing, [0, 0.3, 4.47]);
+    const pin = mesh(revolve(ring(0, 0.035, -0.29, 0.29), { segments: 20 }), m.bearing, [0, FOOT_PIN.y, FOOT_PIN.r]);
     pin.rotation.z = Math.PI / 2;
     return g.add(pin);
   });
@@ -95,7 +105,8 @@ function buildShield(b: SectionBuilder, m: Finishes): void {
     return tint;
   });
   const contour = domeContour(DOME.radius + SHIELD_GAP, DOME.y + 0.02, DOME.height + SHIELD_GAP, 72);
-  const rows = [[2, 12, 45], [12, 22, 45], [22, 32, 30], [32, 43, 30], [43, 54, 15], [54, 65, 15]] as const;
+  // Counts divide by four, so every row has a joint on both section planes.
+  const rows = [[2, 12, 48], [12, 22, 48], [22, 32, 32], [32, 43, 32], [43, 54, 16], [54, 65, 16]] as const;
   rows.forEach(([from, to, count], row) => {
     const strip = contour.slice(from, to + 1);
     const [a, z] = [strip[0], strip.at(-1)];
@@ -172,11 +183,11 @@ function buildShip(b: SectionBuilder, m: Finishes): void {
   );
   // Windward tiles stop short of the joint.
   const skin = (from: number, to: number) =>
-    mesh(revolve(ring(R + 0.004, R + 0.05, y + 0.08, top), { start: from, sweep: to - from, segments: 192 }), m.tps);
+    sectioned(revolve(ring(R + 0.004, R + 0.05, y + 0.08, top), { start: from, sweep: to - from, segments: 192 }), m.tps, m.cutFace);
   const cutFrom = EDGE;
   const cutTo = EDGE + WEDGE.width;
   b.kept.add(skin(-Math.PI / 2, cutFrom));
-  b.removed.add(skin(cutFrom, Math.PI / 2));
+  b.removed.add(skin(cutFrom, Math.min(cutTo, Math.PI / 2)));
   if (cutTo < Math.PI / 2) b.kept.add(skin(cutTo, Math.PI / 2));
 }
 
@@ -263,12 +274,12 @@ export function createHotStage(shared: Materials): Assembly {
   const spot = (phi: number, r: number, y: number): [number, number, number] => polar(degrees(phi), r, y).toArray();
   const callouts = new Callouts()
     .add("Ship Aft Interface", ship.group, spot(-20, RADIUS + 0.05, 2.7))
-    .add("Release Clamp", crown, spot(99, 4.2, 2.36), { closed: spot(147, 4.2, 2.36) })
+    .add("Release Clamp", crown, spot(147.3, 4.145, 2.243), { exploded: spot(51, 4.077, 2.346) })
     .add("Upper Ring", crown, spot(-20, RADIUS, 2.14))
     .add("Truss Strut", truss.group, spot(-31.5, 4.5, 1.05))
     .add("Vent Opening", truss.group, spot(-18, TRUSS_RADIUS, 1.45))
-    .add("Shield Plate", shield.group, spot(200, 2.4, 1.65))
-    .add("Pressure Dome", dome.group, spot(90, 3.0, 1.3), { exploded: spot(60, 3.9, 0.75), closed: null })
+    .add("Shield Plate", shield.group, spot(132, 2.732, 1.476), { exploded: spot(59, 2.062, 1.656) })
+    .add("Pressure Dome", dome.group, spot(81, 1.634, 1.664), { exploded: spot(62, 3.822, 0.821), closed: null })
     .add("Welded Booster Crown", lower.group, spot(-9, RADIUS, -0.2));
 
   return {
