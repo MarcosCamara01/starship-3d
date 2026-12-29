@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a 3D rendering issue, UI bug, incorrect specification, or translation error.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact clicks, controls, or keyboard shortcuts needed to trigger the issue.
+      placeholder: |
+        1. Open Mechanics view
+        2. Select 33-Engine Cluster
+        3. Click Fire engines
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected view or area
+      options:
+        - Exterior view
+        - Interior view
+        - Mechanics view
+        - Exploded view
+        - Controls and test bench
+        - Part plate or 3D callouts
+        - Localization (en, es, fr, de, it, pt)
+        - Performance or GPU memory
+        - Build or verification scripts
+    validations:
+      required: true
+
+  - type: input
+    id: part
+    attributes:
+      label: Affected part or assembly
+      description: Optional plate number, part name, or assembly (for example 19 / Raptor 3 Engine, Grid Fin, or Full Stack).
+      placeholder: "19 / Raptor 3 Engine"
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and operating system
+      placeholder: "MacBook Pro M3, macOS 15.3 or iPhone 16 Pro, iOS 18.3"
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "Chrome 134, Safari 18.3, or Firefox 136"
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and WebGL renderer
+      description: Optional. Paste the WebGL renderer string from chrome://gpu or browser DevTools.
+      placeholder: "ANGLE (Apple, Apple M3, Metal)"
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots and console output
+      description: Attach screenshots and paste any browser console errors or WebGL warnings.
