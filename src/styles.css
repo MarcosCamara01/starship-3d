@@ -26,8 +26,22 @@
   font-display: swap;
 }
 
+/* The page colour and native colour scheme are set before first paint in index.html. */
 :root {
-  --page: #f2f2f0;
+  --ink: #f2f2f0;
+  --sub: #b4b4ae;
+  --soft: #3a3a37;
+  --surface: #1a1a18;
+  --inv: #f2f2f0;
+  --inv-ink: #111111;
+  --inv-signal: #c0260f;
+  --signal: #ff5a40;
+  --on-signal: #111111;
+  --pipes: var(--soft);
+  --backdrop: rgb(0 0 0 / 0.7);
+}
+
+:root[data-theme="light"] {
   --ink: #111111;
   --sub: #454545;
   --soft: #c9c9c4;
@@ -37,7 +51,11 @@
   --inv-signal: #ff6a55;
   --signal: #d42a14;
   --on-signal: #ffffff;
+  --pipes: #e2e0db;
+  --backdrop: rgb(17 17 17 / 0.5);
+}
 
+:root {
   --display: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --sans: "Work Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -107,6 +125,8 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 
 .link { color: inherit; text-decoration: none; background: linear-gradient(var(--signal), var(--signal)) 100% 100% / 100% 2px no-repeat; }
 
+[data-theme="dark"] :is(.fire, .tabs button[aria-current], .segmented button[aria-pressed="true"], .chip[aria-pressed="true"]):focus-visible { outline-color: var(--inv-ink); }
+
 /* ---------- Controls ---------- */
 
 .icon-button, .fire, .quiet, .chip, .plate, .segmented button, .tabs button, .part-row { transition: transform var(--t-press) var(--ease-out-expo), background-color var(--t-exit) ease, color var(--t-exit) ease; }
@@ -120,7 +140,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .language:has(:focus-visible) { outline: 2px solid var(--signal); outline-offset: -3px; }
 
 .tip { position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 9px; background: var(--inv); color: var(--inv-ink); font: 500 12px/1 var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 125ms var(--ease-out-expo), transform 125ms var(--ease-out-expo), visibility 125ms; }
-.tip kbd { min-width: 18px; height: 18px; padding: 0 5px; margin-right: -3px; border-color: rgb(242 242 240 / 0.3); color: var(--inv-ink); }
+.tip kbd { min-width: 18px; height: 18px; padding: 0 5px; margin-right: -3px; border-color: color-mix(in srgb, var(--inv-ink) 30%, transparent); color: var(--inv-ink); }
 .tip-below { top: calc(100% + 9px); left: 50%; transform: translate(-50%, -4px); }
 .tip-right { left: calc(100% + 9px); top: 7px; transform: translateX(-4px); }
 :is(.icon-button:focus-visible, .language:has(:focus-visible)) .tip-below { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
@@ -307,7 +327,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .path figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .path abbr { flex: none; white-space: nowrap; color: var(--sub); font: 500 12px/16px var(--mono); text-decoration: none; }
 .path svg { display: block; width: 100%; margin-top: 10px; fill: none; stroke-linecap: butt; stroke-linejoin: miter; }
-.path-pipes { stroke: #e2e0db; stroke-width: 8; }
+.path-pipes { stroke: var(--pipes); stroke-width: 8; }
 .path-cross { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 2 3; }
 .path-flow { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0; }
 .path-parts { stroke: var(--ink); stroke-width: 1.5; }
@@ -320,9 +340,10 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 /* ---------- Dialogs ---------- */
 
 .dialog { max-width: none; max-height: none; padding: 0; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); opacity: 0; transform: translateY(6px); transition: opacity 160ms var(--ease-out-expo), transform 160ms var(--ease-out-expo), overlay 160ms allow-discrete, display 160ms allow-discrete; }
+[data-theme="dark"] :is(.dialog, .webgl-fallback-card) { border-color: var(--soft); }
 .dialog[open] { opacity: 1; transform: none; transition-duration: 220ms; }
 @starting-style { .dialog[open] { opacity: 0; transform: translateY(6px); } }
-.dialog::backdrop { background: rgb(17 17 17 / 0.5); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
+.dialog::backdrop { background: var(--backdrop); opacity: 0; transition: opacity 160ms ease, overlay 160ms allow-discrete, display 160ms allow-discrete; }
 .dialog[open]::backdrop { opacity: 1; }
 @starting-style { .dialog[open]::backdrop { opacity: 0; } }
 .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex: none; padding: 16px 8px 10px 20px; }
@@ -599,6 +620,13 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .bench-dock .slider-value { font-size: 11px; }
 }
 
+@media (width < 360px) and (aspect-ratio <= 4/3) {
+  :root { --h1: 20px; }
+  .has-part .masthead h1 { font-size: 17px; }
+  .has-part .split-line { display: block; }
+  .has-part .split-line + .split-line { margin-left: 0; }
+}
+
 @media (max-width: 760px) and (max-height: 700px) {
   .camera-rotate { display: none; }
 }
@@ -658,12 +686,18 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
   .dock.is-beside .tabs button { padding: 0 4px; font-size: clamp(11px, 2vw, 14px); }
 }
 
+@media (width <= 660px) and (aspect-ratio > 4/3) {
+  .strip .readouts > div { padding-inline: 4px; }
+}
+
 @media (width <= 620px) and (aspect-ratio > 4/3) {
   :root { --gap: 6px; --sheet: 250px; --bench: 240px; }
   .bench h2 { font-size: 18px; }
   .bench-head .quiet { padding: 0 8px; font-size: 12px; }
   .dock { gap: 6px; }
-  .strip .readouts > div { padding-inline: 3px; }
+  .strip .readouts > div { padding-inline: 2px; }
+  .strip .readouts dd { font-size: 11px; }
+  .strip .readouts small { font-size: 9px; }
   .strip .readouts dt { font-size: 10px; }
   .strip .readouts dd, .strip .readouts dt { letter-spacing: 0; }
   .camera { grid-auto-flow: column; align-items: start; }

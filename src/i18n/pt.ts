@@ -52,6 +52,8 @@ export const pt: Messages = {
     openPlateTitled: (number, title) => `Abrir ficha ${number}, ${title}`,
 
     language: "Idioma",
+    lightMode: "Ativar modo claro",
+    darkMode: "Ativar modo escuro",
     fullscreen: "Tela cheia",
     exitFullscreen: "Sair da tela cheia",
     close: "Fechar",

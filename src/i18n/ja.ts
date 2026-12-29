@@ -52,6 +52,8 @@ export const ja: Messages = {
     openPlateTitled: (number, title) => `図版 ${number}「${title}」を開く`,
 
     language: "言語",
+    lightMode: "ライトモードに切り替える",
+    darkMode: "ダークモードに切り替える",
     fullscreen: "全画面表示",
     exitFullscreen: "全画面を終了",
     close: "閉じる",

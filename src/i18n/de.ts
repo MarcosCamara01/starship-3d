@@ -53,6 +53,8 @@ export const de: Messages = {
     openPlateTitled: (number, title) => `Tafel ${number} öffnen, ${title}`,
 
     language: "Sprache",
+    lightMode: "Hellen Modus aktivieren",
+    darkMode: "Dunklen Modus aktivieren",
     fullscreen: "Vollbild",
     exitFullscreen: "Vollbild beenden",
     close: "Schließen",
