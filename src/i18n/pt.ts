@@ -127,6 +127,15 @@ export const pt: Messages = {
     aboutLegal: "Projeto independente. Sem afiliação com a SpaceX.",
     pageDescription: "Corte 3D interativo do conjunto completo Starship V3 da SpaceX.",
     model: "Modelo 3D interativo da Starship",
+    webgl: {
+      unavailableTitle: "Vista 3D indisponível",
+      unavailableBody:
+        "Este navegador ou dispositivo não conseguiu iniciar o WebGL. Ative a aceleração de hardware ou abra a página em um navegador compatível com WebGL.",
+      lostTitle: "Contexto gráfico 3D perdido",
+      lostBody:
+        "O navegador liberou o contexto gráfico desta página. Recarregue para reiniciar o modelo interativo.",
+      reload: "Recarregar página",
+    },
   },
 
   labels: {

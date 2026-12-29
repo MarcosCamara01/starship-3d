@@ -378,6 +378,20 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .legend-ramp { background: linear-gradient(#ffe5ab, #ffa646 22%, #dd5c30 44%, #8c3f36 68%, #3a3837); }
 .legend ol { display: grid; align-content: space-between; height: 108px; margin: 0; padding: 0; list-style: none; font: 500 11px/12px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ---------- WebGL fallback ---------- */
+
+.webgl-fallback { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left); background: var(--page); overflow-y: auto; }
+.webgl-fallback-card { display: grid; gap: 14px; width: 100%; max-width: 520px; padding: 24px; border-color: var(--ink); }
+.webgl-fallback-card h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.04; }
+.webgl-fallback-card h1::after { content: "." / ""; color: var(--signal); }
+.webgl-fallback-card p { color: var(--sub); line-height: 20px; text-wrap: pretty; }
+.webgl-fallback-card img { display: block; width: 100%; height: auto; border: 1px solid var(--soft); }
+.webgl-fallback-card .fire { justify-self: start; }
+
+@media (width <= 760px) {
+  .webgl-fallback-card { padding: 18px; }
+}
+
 /* ---------- Hover ---------- */
 
 @media (hover: hover) and (pointer: fine) {

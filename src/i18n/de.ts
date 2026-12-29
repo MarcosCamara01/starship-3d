@@ -128,6 +128,15 @@ export const de: Messages = {
     aboutLegal: "Unabhängiges Projekt. Keine Verbindung zu SpaceX.",
     pageDescription: "Interaktives 3D-Schnittmodell der vollständigen Starship V3 von SpaceX.",
     model: "Interaktives 3D-Modell des Starship",
+    webgl: {
+      unavailableTitle: "3D-Ansicht nicht verfügbar",
+      unavailableBody:
+        "Dieser Browser oder dieses Gerät konnte WebGL nicht starten. Aktivieren Sie die Hardwarebeschleunigung oder öffnen Sie die Seite in einem Browser mit WebGL-Unterstützung.",
+      lostTitle: "3D-Grafikkontext verloren",
+      lostBody:
+        "Der Browser hat den Grafikkontext dieser Seite freigegeben. Laden Sie die Seite neu, um das interaktive Schnittmodell erneut zu starten.",
+      reload: "Seite neu laden",
+    },
   },
 
   labels: {
