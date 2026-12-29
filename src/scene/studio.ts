@@ -6,6 +6,7 @@ import {
   DepthFormat,
   DepthTexture,
   DirectionalLight,
+  Fog,
   Group,
   HemisphereLight,
   LessEqualCompare,
@@ -16,6 +17,7 @@ import {
   PMREMGenerator,
   RedFormat,
   Scene,
+  ShaderChunk,
   ShadowMaterial,
   SphereGeometry,
   SRGBColorSpace,
@@ -26,6 +28,42 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { Theme } from "../store";
+import { Ground } from "./ground";
+
+/**
+ * An environment map lights the nose and the engines alike, 124 m apart. Floodlights at the foot do not.
+ * Fog is the one hook that reaches every material of three, so here it carries that falloff: `near` and `far`
+ * are heights, and `color` is the share of light left at `far`. White leaves the picture as it is.
+ */
+ShaderChunk.fog_vertex = /* glsl */ `
+#ifdef USE_FOG
+  vFogDepth = cameraPosition.y + dot(viewMatrix[1].xyz, mvPosition.xyz);
+#endif`;
+ShaderChunk.fog_fragment = /* glsl */ `
+#ifdef USE_FOG
+  gl_FragColor.rgb *= mix(vec3(1.0), fogColor, smoothstep(fogNear, fogFar, vFogDepth));
+#endif`;
+
+/**
+ * The neutral curve subtracts from every channel alike, which turns a dark grey into a brown or a navy blue.
+ * Under a negative exposure this one scales the channels together, so shadows keep their hue. It is a branch
+ * and not a second curve because a change of curve makes three compile every material again.
+ */
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(
+  "vec3 CustomToneMapping( vec3 color ) { return color; }",
+  /* glsl */ `
+vec3 CustomToneMapping(vec3 color) {
+  if (toneMappingExposure > 0.0) return NeutralToneMapping(color);
+  color *= -toneMappingExposure;
+  float peak = max(color.r, max(color.g, color.b));
+  float shade = peak / (peak + 0.05);
+  color *= shade;
+  peak *= shade;
+  if (peak < 0.7) return color;
+  float compressed = 1.0 - 0.09 / (peak - 0.4);
+  return mix(color * compressed / peak, vec3(compressed), 1.0 - 1.0 / (0.15 * (peak - compressed) + 1.0));
+}`,
+);
 
 /**
  * Vertical strips draw long highlights on the hull. The flags between them leave dark bands in polished steel.
@@ -42,17 +80,19 @@ export function studioEnvironment(renderer: WebGLRenderer, theme: Theme): WebGLR
   room.add(dome);
   const deg = Math.PI / 180;
   if (theme === "dark") {
+    // Steel shows what surrounds it, so the room has to be dark for the steel to be.
     dome.material.map = gradient([
-      [0, "#bdbbb5"],
-      [0.36, "#646360"],
-      [0.52, "#302f2e"],
-      [0.68, "#494845"],
-      [1, "#77756e"],
+      [0, "#363533"],
+      [0.34, "#1b1a1a"],
+      [0.46, "#272624"],
+      [0.53, "#1f1e1d"],
+      [0.62, "#141413"],
+      [1, "#302e2b"],
     ]);
-    panel(4.2, 16, 4.1, "#fffaf3", 112 * deg, 3);
-    panel(0.85, 15, 4.5, "#ffffff", 275 * deg, 1);
-    panel(3.2, 14, 0.008, "#ffffff", 48 * deg, 0);
-    panel(3, 16, 0.008, "#ffffff", 204 * deg, 0);
+    panel(1.5, 17, 6, "#fffdfa", 112 * deg, 1);
+    panel(0.7, 17, 7.5, "#fffdfa", 275 * deg, 1);
+    panel(0.9, 15, 0.7, "#fff8f0", 200 * deg, 0);
+    panel(0.9, 15, 0.7, "#fff8f0", 12 * deg, 0);
   } else {
     dome.material.map = gradient([
       [0, "#ffffff"],
@@ -70,7 +110,7 @@ export function studioEnvironment(renderer: WebGLRenderer, theme: Theme): WebGLR
     panel(2.8, 16, 0.045, "#ffffff", 250 * deg, 0);
     panel(2.4, 16, 0.06, "#ffffff", 335 * deg, 0);
   }
-  const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(theme === "dark" ? 1.8 : 4) }));
+  const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(theme === "dark" ? 1.6 : 4) }));
   top.position.y = 10;
   top.rotation.x = Math.PI / 2;
   room.add(top);
@@ -125,9 +165,13 @@ function contactBlob(): CanvasTexture {
 /** Key light, fill and the floor. Rescaled to whatever is on stage, from a 0.6 m tile to a 124 m stack. */
 export class StudioFloor {
   readonly group = new Group();
+  /** Share of the light that reaches the top of the model. */
+  readonly falloff = new Fog("#ffffff", 0, 1);
+  readonly ground: Ground;
   readonly key = new DirectionalLight("#fff6ea", 2.1);
   private readonly fill = new HemisphereLight("#ffffff", "#d8d2c8", 0.35);
   private readonly darkStudio = { value: false };
+  private readonly keyFrom = new Vector3(1.1, 1.9, 0.55);
   private shadowOpacity = 0.2;
   private readonly shadowPlane: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly blob: Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -164,17 +208,23 @@ export class StudioFloor {
     this.blob = new Mesh(plane, new MeshBasicMaterial({ map: contactBlob(), transparent: true, depthWrite: false }));
     this.blob.renderOrder = -1;
     this.shadowPlane.renderOrder = -2;
-    this.group.add(this.fill, this.key, this.key.target, this.shadowPlane, this.blob);
+    this.ground = new Ground(plane);
+    this.shadowPlane.material.fog = this.blob.material.fog = false;
+    this.group.add(this.fill, this.key, this.key.target, this.ground.mesh, this.shadowPlane, this.blob);
   }
 
-  setTheme(theme: Theme): void {
+  /** On the dark bench a part gets even light. The vehicle stands in the dark, lit from one side. */
+  setTheme(theme: Theme, bench: boolean): void {
     const dark = theme === "dark";
     this.darkStudio.value = dark;
-    this.key.intensity = dark ? 1.85 : 2.1;
-    this.fill.intensity = dark ? 0.4 : 0.35;
+    this.key.color.set(dark ? "#fffcf8" : "#fff6ea");
+    this.key.intensity = dark ? 2.2 : 2.1;
+    this.fill.intensity = dark ? (bench ? 0.4 : 0.06) : 0.35;
     this.shadowPlane.material.color.set(dark ? "#000000" : "#2a231c");
     this.blob.material.color.set(dark ? "#000000" : "#ffffff");
-    this.shadowOpacity = dark ? 0.42 : 0.2;
+    this.shadowOpacity = dark ? 0.5 : 0.2;
+    if (dark) this.keyFrom.set(1.75, 1.35, -0.55);
+    else this.keyFrom.set(1.1, 1.9, 0.55);
   }
 
   fit(bounds: Box3): void {
@@ -189,9 +239,12 @@ export class StudioFloor {
     this.shadowPlane.scale.setScalar(reach * 8);
     this.blob.position.set(cx, floor + reach * 0.0008, cz);
     this.blob.scale.set(w * 1.75 + reach * 0.05, 1, d * 1.75 + reach * 0.05);
+    this.ground.fit(bounds, floor - reach * 0.0004, reach * 0.95);
+    this.falloff.near = bounds.min.y;
+    this.falloff.far = bounds.max.y;
     const cy = (bounds.min.y + bounds.max.y) / 2;
     this.key.target.position.set(cx, cy, cz);
-    this.key.position.set(cx + reach * 1.1, cy + reach * 1.9, cz + reach * 0.55);
+    this.key.position.copy(this.keyFrom).multiplyScalar(reach).add(this.key.target.position);
     const cam = this.key.shadow.camera;
     cam.left = cam.bottom = -reach * 1.08;
     cam.right = cam.top = reach * 1.08;
@@ -215,5 +268,7 @@ export class StudioFloor {
     this.blob.material.opacity = amount;
     this.shadowPlane.material.opacity = this.shadowOpacity * amount;
     this.blob.visible = this.shadowPlane.visible = amount > 0.01;
+    this.ground.fade(amount);
+    this.ground.mesh.visible = this.darkStudio.value && amount > 0.01;
   }
 }

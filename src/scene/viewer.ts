@@ -1,9 +1,9 @@
 import {
   Box3,
+  CustomToneMapping,
   InstancedMesh,
   MathUtils,
   Mesh,
-  NeutralToneMapping,
   OrthographicCamera,
   PCFShadowMap,
   PerspectiveCamera,
@@ -156,7 +156,7 @@ export class Viewer {
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMapping = CustomToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -165,6 +165,7 @@ export class Viewer {
 
     this.floor = new StudioFloor(this.small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
+    this.scene.fog = this.floor.falloff;
     this.cabinLights = [
       [0, 111.3, -2.5],
       [0, 102, -1],
@@ -249,7 +250,7 @@ export class Viewer {
     this.unsubscribe();
     this.resizer.disconnect();
     this.controls.dispose();
-    this.releaseEnvironments();
+    this.releaseTargets();
     this.renderer.dispose();
     this.container.replaceChildren();
   }
@@ -259,7 +260,7 @@ export class Viewer {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.warmup.stop();
-    this.releaseEnvironments();
+    this.releaseTargets();
     this.hooks?.onContextLost?.();
   };
 
@@ -273,11 +274,11 @@ export class Viewer {
 
   /* ---------- State ---------- */
 
-  private releaseEnvironments(): void {
-    this.vehicle.setSteelEnvironment(null);
+  private releaseTargets(): void {
     this.scene.environment = null;
     for (const target of this.environments.values()) target.dispose();
     this.environments.clear();
+    this.floor.ground.dispose();
   }
 
   private setTheme(theme: Theme): void {
@@ -288,12 +289,22 @@ export class Viewer {
       this.environments.set(theme, target);
     }
     this.scene.environment = target.texture;
-    this.vehicle.setSteelEnvironment(theme === "dark" ? target.texture : null);
-    this.renderer.toneMappingExposure = theme === "dark" ? 1.12 : 1;
+    this.renderer.toneMappingExposure = theme === "dark" ? -1 : 1;
     this.materials.darkStudio.value = theme === "dark";
-    this.floor.setTheme(theme);
+    this.relight();
+    // The key light stands elsewhere in the dark studio.
+    if (!this.bounds.isEmpty()) this.floor.fit(this.bounds);
+    this.shadowDirty = true;
     this.labels.refreshColours();
     this.dirty = true;
+  }
+
+  /** The lights depend on the theme and, in the dark, on whether a part or the whole vehicle is on stage. */
+  private relight(): void {
+    const { theme } = useArchive.getState();
+    const bench = this.view.stage.kind === "assembly";
+    this.floor.setTheme(theme, bench);
+    this.scene.environmentIntensity = theme === "dark" && bench ? 1.6 : 1;
   }
 
   /** Callouts follow by themselves, because every frame passes them the current texts. */
@@ -446,6 +457,7 @@ export class Viewer {
       this.simulation.settle(pose);
     }
     if (stage.kind === "vehicle") this.vehicle.setSections(stage.sections);
+    this.relight();
     this.measure();
   }
 
@@ -727,6 +739,8 @@ export class Viewer {
       (this.view.stage.id === "raptor3" || this.view.stage.id === "rvac" || this.view.stage.id === "cluster");
     const plume = Math.max(frame.shipPlume, frame.boosterPlume, hasAssemblyPlume ? frame.power : 0);
     this.floor.fade((inside ? 0 : 1) * (1 - Math.min(1, plume * 1.6)));
+    const dimmed = this.materials.darkStudio.value && !inside && this.view.stage.kind === "vehicle" ? 1 - frame.thermal : 0;
+    this.floor.falloff.color.setScalar(1 - 0.42 * dimmed);
     this.renderer.render(this.scene, this.camera);
 
     const { seen, camera, offset } = this;

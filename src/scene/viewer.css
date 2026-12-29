@@ -1,5 +1,5 @@
 .viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
-[data-theme="dark"] .viewport { background: radial-gradient(ellipse 50% 50% at center, #232320, #1d1d1b 42%, var(--page)); }
+[data-theme="dark"] .viewport { background: radial-gradient(ellipse 58% 78% at 50% 70%, #252422, #1d1c1b 38%, var(--page)); }
 .viewport canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .viewport canvas:active { cursor: grabbing; }
 
