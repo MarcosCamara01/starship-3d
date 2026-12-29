@@ -1,4 +1,4 @@
-import { Group, Matrix4 } from "three";
+import { Group, Matrix4, Mesh, MeshStandardMaterial, type Texture } from "three";
 import { SECTION_SPAN, sectionLift } from "../dimensions";
 import { SECTION_IDS, type LabelAnchor, type SectionId, type SimFrame, type VehicleAnchor } from "../types";
 import { polar, stage, TAU } from "./kit";
@@ -12,13 +12,17 @@ export interface FullStack {
   root: Group;
   anchors: VehicleAnchor[];
   labels: LabelAnchor[];
+  setSteelEnvironment(environment: Texture | null): void;
   setSections(visible: readonly SectionId[]): void;
   update(frame: SimFrame): void;
 }
 
 /** Sections with a view into them even when both neighbours are in place: engine bays and the open truss. */
 const OPEN_ENDED: readonly SectionId[] = ["boosterAft", "hotStage", "shipAft"];
-export function createFullStack(m: Materials): FullStack {
+export function createFullStack(materials: Materials): FullStack {
+  const steel = materials.steel.clone();
+  steel.name = "Vehicle steel";
+  const m = { ...materials, steel };
   const root = new Group();
   const booster = createBooster(m);
   const ship = createShip(m);
@@ -28,6 +32,13 @@ export function createFullStack(m: Materials): FullStack {
     s.finish();
     root.add(s.group);
   }
+  // Cutaway panels have their own copies so they can fade independently.
+  const skins = new Set<MeshStandardMaterial>();
+  root.traverse((object) => {
+    if (object instanceof Mesh && object.material instanceof MeshStandardMaterial && object.material.name === steel.name) {
+      skins.add(object.material);
+    }
+  });
   const find = (id: SectionId) => {
     const found = sections.find((s) => s.id === id);
     if (!found) throw new Error(`No vehicle section named ${id}`);
@@ -48,6 +59,13 @@ export function createFullStack(m: Materials): FullStack {
     root,
     anchors: createAnchors(find, ship, booster),
     labels: createLabels(find, ship, booster),
+    setSteelEnvironment(environment) {
+      for (const skin of skins) {
+        skin.envMap = environment;
+        skin.envMapIntensity = environment ? 0.32 : 1;
+        skin.needsUpdate = true;
+      }
+    },
     setSections(visible) {
       stacked = visible.includes("hotStage") && visible.includes("shipAft");
       SECTION_IDS.forEach((id, i) => {

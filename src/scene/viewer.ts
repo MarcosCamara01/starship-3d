@@ -274,6 +274,7 @@ export class Viewer {
   /* ---------- State ---------- */
 
   private releaseEnvironments(): void {
+    this.vehicle.setSteelEnvironment(null);
     this.scene.environment = null;
     for (const target of this.environments.values()) target.dispose();
     this.environments.clear();
@@ -287,6 +288,7 @@ export class Viewer {
       this.environments.set(theme, target);
     }
     this.scene.environment = target.texture;
+    this.vehicle.setSteelEnvironment(theme === "dark" ? target.texture : null);
     this.renderer.toneMappingExposure = theme === "dark" ? 1.12 : 1;
     this.materials.darkStudio.value = theme === "dark";
     this.floor.setTheme(theme);

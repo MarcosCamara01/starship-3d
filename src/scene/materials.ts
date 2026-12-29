@@ -6,11 +6,17 @@ import { createTextures } from "./textures";
 const metal = (p: MeshStandardMaterialParameters) => new MeshStandardMaterial({ metalness: 1, ...p });
 
 // The baked hull uses vehicle stations. A moving plate uses its own hinge as the origin.
-function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, surface: "hull" | "flap" | "fairing") {
+function heatedTiles(
+  tiles: MeshStandardMaterial,
+  amount: { value: number },
+  darkStudio: { value: boolean },
+  surface: "hull" | "flap" | "fairing",
+) {
   const material = tiles.clone();
   const [base, tip] = SECTION_SPAN.shipNose;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uThermal = amount;
+    shader.uniforms.uDarkStudio = darkStudio;
     shader.uniforms.uFlap = { value: surface === "flap" };
     shader.uniforms.uFairing = { value: surface === "fairing" };
     shader.vertexShader = shader.vertexShader
@@ -26,6 +32,7 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
         "#include <common>",
         `#include <common>
          uniform float uThermal;
+         uniform bool uDarkStudio;
          uniform bool uFlap;
          uniform bool uFairing;
          varying vec3 vHeatNormal;
@@ -60,6 +67,11 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
            diffuseColor.rgb = mix(diffuseColor.rgb, ramp * 0.35, uThermal);
            totalEmissiveRadiance += ramp * uThermal * 0.75;
          }`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `if (uDarkStudio) outgoingLight *= mix(0.65, 1.0, uThermal);
+         #include <opaque_fragment>`,
       );
   };
   // Hull, flaps and fairings differ in uniforms only.
@@ -71,6 +83,7 @@ function heatedTiles(tiles: MeshStandardMaterial, amount: { value: number }, sur
 export function createMaterials(small = false) {
   const t = createTextures(small ? 1024 : undefined);
   const thermal = { value: 0 };
+  const darkStudio = { value: false };
 
   const steel = metal({
     color: "#ffffff",
@@ -97,7 +110,7 @@ export function createMaterials(small = false) {
     alloys: new Alloys({ cast: t.cast.surface, brushed: t.brushed }, cutFace),
     /** Shared by the ship and the isolated TPS stack. */
     thermal,
-    darkStudio: { value: false },
+    darkStudio,
     textures: t,
 
     // Vehicle
@@ -113,9 +126,9 @@ export function createMaterials(small = false) {
       side: DoubleSide,
     }),
     tps,
-    hullTps: heatedTiles(tps, thermal, "hull"),
-    flapTps: heatedTiles(tps, thermal, "flap"),
-    fairingTps: heatedTiles(tps, thermal, "fairing"),
+    hullTps: heatedTiles(tps, thermal, darkStudio, "hull"),
+    flapTps: heatedTiles(tps, thermal, darkStudio, "flap"),
+    fairingTps: heatedTiles(tps, thermal, darkStudio, "fairing"),
     stringer: metal({ color: "#a9a7a2", roughness: 0.42 }),
     /** Corrugated 304L cladding, the same steel as the hull. */
     chineSteel: metal({ map: t.chine.color, normalMap: t.chine.normal, roughness: 0.4 }),
