@@ -23,15 +23,14 @@ import {
   Vector3,
   WebGLRenderTarget,
   type Box3,
-  type Texture,
   type WebGLRenderer,
 } from "three";
+import type { Theme } from "../store";
 
 /**
- * A photographer's cyclorama as an image-based light: warm white surround, tall strip softboxes for long
- * highlights on cylinders, and black flags so polished steel has something dark to reflect.
+ * Vertical strips draw long highlights on the hull. The flags between them leave dark bands in polished steel.
  */
-export function studioEnvironment(renderer: WebGLRenderer): Texture {
+export function studioEnvironment(renderer: WebGLRenderer, theme: Theme): WebGLRenderTarget {
   const room = new Scene();
   const panel = (w: number, h: number, level: number, tint: string, azimuth: number, y: number, distance = 9) => {
     const m = new Mesh(new BoxGeometry(w, h, 0.05), new MeshBasicMaterial({ color: new Color(tint).multiplyScalar(level) }));
@@ -40,23 +39,41 @@ export function studioEnvironment(renderer: WebGLRenderer): Texture {
     room.add(m);
   };
   const dome = new Mesh(new SphereGeometry(20, 48, 32), new MeshBasicMaterial({ side: BackSide, vertexColors: false }));
-  dome.material.map = gradient([
-    [0, "#ffffff"],
-    [0.42, "#dcdad6"],
-    [0.52, "#a9a7a3"],
-    [0.62, "#8d8a86"],
-    [1, "#c9c6c0"],
-  ]);
   room.add(dome);
   const deg = Math.PI / 180;
-  panel(3.2, 15, 7.4, "#fffaf2", 118 * deg, 2);
-  panel(1.4, 15, 5.6, "#f4f7ff", 20 * deg, 2);
-  panel(2.2, 13, 5, "#fff6ea", 205 * deg, 2);
-  panel(1.1, 14, 5, "#ffffff", 290 * deg, 1);
-  panel(3.4, 16, 0.045, "#ffffff", 72 * deg, 0);
-  panel(2.6, 16, 0.05, "#ffffff", 160 * deg, 0);
-  panel(2.8, 16, 0.045, "#ffffff", 250 * deg, 0);
-  panel(2.4, 16, 0.06, "#ffffff", 335 * deg, 0);
+  if (theme === "dark") {
+    dome.material.map = gradient([
+      [0, "#bdbbb5"],
+      [0.36, "#646360"],
+      [0.52, "#302f2e"],
+      [0.68, "#494845"],
+      [1, "#77756e"],
+    ]);
+    panel(2.6, 18, 8, "#fffaf3", 112 * deg, 2);
+    panel(1.5, 17, 7, "#ffffff", 202 * deg, 1);
+    panel(3.2, 16, 5, "#fffdf9", 305 * deg, 2);
+    panel(1.3, 18, 5, "#ffffff", 16 * deg, 1);
+    panel(3.8, 18, 0.008, "#ffffff", 64 * deg, 0);
+    panel(3.0, 18, 0.012, "#ffffff", 151 * deg, 0);
+    panel(3.3, 18, 0.008, "#ffffff", 254 * deg, 0);
+    panel(2.4, 18, 0.012, "#ffffff", 342 * deg, 0);
+  } else {
+    dome.material.map = gradient([
+      [0, "#ffffff"],
+      [0.42, "#dcdad6"],
+      [0.52, "#a9a7a3"],
+      [0.62, "#8d8a86"],
+      [1, "#c9c6c0"],
+    ]);
+    panel(3.2, 15, 7.4, "#fffaf2", 118 * deg, 2);
+    panel(1.4, 15, 5.6, "#f4f7ff", 20 * deg, 2);
+    panel(2.2, 13, 5, "#fff6ea", 205 * deg, 2);
+    panel(1.1, 14, 5, "#ffffff", 290 * deg, 1);
+    panel(3.4, 16, 0.045, "#ffffff", 72 * deg, 0);
+    panel(2.6, 16, 0.05, "#ffffff", 160 * deg, 0);
+    panel(2.8, 16, 0.045, "#ffffff", 250 * deg, 0);
+    panel(2.4, 16, 0.06, "#ffffff", 335 * deg, 0);
+  }
   const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(4) }));
   top.position.y = 10;
   top.rotation.x = Math.PI / 2;
@@ -66,9 +83,12 @@ export function studioEnvironment(renderer: WebGLRenderer): Texture {
   const target = pmrem.fromScene(room, 0.012, 0.1, 60);
   pmrem.dispose();
   room.traverse((o) => {
-    if (o instanceof Mesh) o.geometry.dispose();
+    if (!(o instanceof Mesh)) return;
+    o.geometry.dispose();
+    o.material.map?.dispose();
+    o.material.dispose();
   });
-  return target.texture;
+  return target;
 }
 
 function gradient(stops: readonly (readonly [number, string])[]): CanvasTexture {
@@ -110,6 +130,8 @@ function contactBlob(): CanvasTexture {
 export class StudioFloor {
   readonly group = new Group();
   readonly key = new DirectionalLight("#fff6ea", 2.1);
+  private readonly fill = new HemisphereLight("#ffffff", "#d8d2c8", 0.35);
+  private shadowOpacity = 0.2;
   private readonly shadowPlane: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly blob: Mesh<PlaneGeometry, MeshBasicMaterial>;
 
@@ -132,7 +154,16 @@ export class StudioFloor {
     this.blob = new Mesh(plane, new MeshBasicMaterial({ map: contactBlob(), transparent: true, depthWrite: false }));
     this.blob.renderOrder = -1;
     this.shadowPlane.renderOrder = -2;
-    this.group.add(new HemisphereLight("#ffffff", "#d8d2c8", 0.35), this.key, this.key.target, this.shadowPlane, this.blob);
+    this.group.add(this.fill, this.key, this.key.target, this.shadowPlane, this.blob);
+  }
+
+  setTheme(theme: Theme): void {
+    const dark = theme === "dark";
+    this.key.intensity = dark ? 2.45 : 2.1;
+    this.fill.intensity = dark ? 0.55 : 0.35;
+    this.shadowPlane.material.color.set(dark ? "#000000" : "#2a231c");
+    this.blob.material.color.set(dark ? "#000000" : "#ffffff");
+    this.shadowOpacity = dark ? 0.42 : 0.2;
   }
 
   fit(bounds: Box3): void {
@@ -171,7 +202,7 @@ export class StudioFloor {
   /** The floor clears away under a firing engine, so the plume never appears to hit paper. */
   fade(amount: number): void {
     this.blob.material.opacity = amount;
-    this.shadowPlane.material.opacity = 0.2 * amount;
+    this.shadowPlane.material.opacity = this.shadowOpacity * amount;
     this.blob.visible = this.shadowPlane.visible = amount > 0.01;
   }
 }

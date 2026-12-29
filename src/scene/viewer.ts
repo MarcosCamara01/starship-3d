@@ -15,11 +15,12 @@ import {
   Vector3,
   WebGLRenderer,
   type Object3D,
+  type WebGLRenderTarget,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { messagesFor } from "../i18n";
 import { Simulation } from "../simulation";
-import { useArchive, type ArchiveState } from "../store";
+import { useArchive, type ArchiveState, type Theme } from "../store";
 import { SECTION_IDS, type Assembly, type AssemblyId, type InteriorView, type SimFrame } from "../types";
 import { resolveView, type CameraSpec, type ViewSpec } from "../viewSpec";
 import { createFullStack, type FullStack } from "./fullStack";
@@ -109,6 +110,7 @@ export class Viewer {
   private readonly vehicle = createFullStack(this.materials);
   private readonly assemblies = new Map<AssemblyId, Assembly>();
   private readonly floor: StudioFloor;
+  private readonly environments = new Map<Theme, WebGLRenderTarget>();
   private readonly labels: LabelLayer;
   private readonly hotspots: HotspotLayer;
   private readonly cabinLights: PointLight[];
@@ -155,14 +157,12 @@ export class Viewer {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.setAttribute("role", "img");
     container.append(this.renderer.domElement);
 
-    this.scene.environment = studioEnvironment(this.renderer);
     this.floor = new StudioFloor(this.small ? 1024 : 2048);
     this.scene.add(this.floor.group, this.vehicle.root);
     this.cabinLights = [
@@ -193,6 +193,7 @@ export class Viewer {
     this.shadowed = { ...this.simulation.frame };
 
     this.labels = new LabelLayer(container);
+    this.setTheme(this.state.theme);
     this.hotspots = new HotspotLayer(container, this.vehicle.anchors, (id) => useArchive.getState().openPart(id));
     this.translate();
 
@@ -204,7 +205,10 @@ export class Viewer {
     this.resizer.observe(container);
     this.renderer.domElement.addEventListener("webglcontextlost", this.onContextLost);
     this.renderer.domElement.addEventListener("webglcontextrestored", this.onContextRestored);
-    this.unsubscribe = useArchive.subscribe((s) => this.receive(s));
+    this.unsubscribe = useArchive.subscribe((s, previous) => {
+      if (s.theme !== previous.theme) this.setTheme(s.theme);
+      this.receive(s);
+    });
     this.raf = requestAnimationFrame(this.tick);
     this.warmup = new Warmup(
       WARMUP,
@@ -245,6 +249,7 @@ export class Viewer {
     this.unsubscribe();
     this.resizer.disconnect();
     this.controls.dispose();
+    this.releaseEnvironments();
     this.renderer.dispose();
     this.container.replaceChildren();
   }
@@ -254,11 +259,12 @@ export class Viewer {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.warmup.stop();
+    this.releaseEnvironments();
     this.hooks?.onContextLost?.();
   };
 
   private readonly onContextRestored = () => {
-    this.dirty = true;
+    this.setTheme(useArchive.getState().theme);
     this.shadowDirty = true;
     this.last = null;
     if (!this.raf) this.raf = requestAnimationFrame(this.tick);
@@ -266,6 +272,27 @@ export class Viewer {
   };
 
   /* ---------- State ---------- */
+
+  private releaseEnvironments(): void {
+    this.scene.environment = null;
+    for (const target of this.environments.values()) target.dispose();
+    this.environments.clear();
+  }
+
+  private setTheme(theme: Theme): void {
+    if (this.renderer.getContext().isContextLost()) return;
+    let target = this.environments.get(theme);
+    if (!target) {
+      target = studioEnvironment(this.renderer, theme);
+      this.environments.set(theme, target);
+    }
+    this.scene.environment = target.texture;
+    this.renderer.toneMappingExposure = theme === "dark" ? 1.12 : 1;
+    this.materials.darkStudio.value = theme === "dark";
+    this.floor.setTheme(theme);
+    this.labels.refreshColours();
+    this.dirty = true;
+  }
 
   /** Callouts follow by themselves, because every frame passes them the current texts. */
   private translate(): void {

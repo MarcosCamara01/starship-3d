@@ -97,6 +97,7 @@ export function createMaterials(small = false) {
     alloys: new Alloys({ cast: t.cast.surface, brushed: t.brushed }, cutFace),
     /** Shared by the ship and the isolated TPS stack. */
     thermal,
+    darkStudio: { value: false },
     textures: t,
 
     // Vehicle

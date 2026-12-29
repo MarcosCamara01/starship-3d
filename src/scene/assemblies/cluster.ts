@@ -150,7 +150,7 @@ export function createCluster(m: Materials): Assembly {
     }
     return { ...ring, spots, real, pale, anchor, drives };
   });
-  const plume = new Plume({ exitRadius: RAPTOR.exitRadius - 0.03, length: 3.2, exitY: RAPTOR.y.exit, count: SPOTS.length });
+  const plume = new Plume(m.darkStudio, { exitRadius: RAPTOR.exitRadius - 0.03, length: 3.2, exitY: RAPTOR.y.exit, count: SPOTS.length });
   root.add(plume.group);
 
   /* ---------- Puck ---------- */

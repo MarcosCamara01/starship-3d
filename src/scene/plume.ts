@@ -22,22 +22,19 @@ export interface PlumeOptions {
   count?: number;
 }
 
-/**
- * Methalox exhaust for a LIGHT background. Additive glow vanishes on white, so this blends normally:
- * a violet mantle, a lavender core and Mach diamonds that stay readable on paper.
- */
+/** Normal blending preserves the shock cells even where dozens of jets overlap. */
 export class Plume {
   readonly group = skipBounds(new Group());
   private readonly material: ShaderMaterial;
   private readonly mesh: InstancedMesh;
 
-  constructor({ exitRadius, length, exitY, vacuum = false, count = 1 }: PlumeOptions) {
+  constructor(darkStudio: { value: boolean }, { exitRadius, length, exitY, vacuum = false, count = 1 }: PlumeOptions) {
     this.material = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
       blending: NormalBlending,
-      uniforms: { uPower: { value: 0 }, uTime: { value: 0 }, uVacuum: { value: vacuum ? 1 : 0 } },
+      uniforms: { uDark: darkStudio, uPower: { value: 0 }, uTime: { value: 0 }, uVacuum: { value: vacuum ? 1 : 0 } },
       vertexShader: /* glsl */ `
         attribute float aShell;
         uniform float uPower;
@@ -62,6 +59,7 @@ export class Plume {
         uniform float uPower;
         uniform float uTime;
         uniform float uVacuum;
+        uniform bool uDark;
         varying float vT;
         varying float vShell;
         varying float vAngle;
@@ -86,10 +84,16 @@ export class Plume {
           float diamond = (1.0 - smoothstep(0.52, 1.04, shock)) * exp(-vT * 2.2) * (1.0 - uVacuum);
           vec3 mantle = mix(vec3(0.32, 0.38, 0.91), vec3(0.69, 0.60, 0.92), smoothstep(0.02, 0.45, vT));
           vec3 core = mix(vec3(0.39, 0.46, 0.98), vec3(0.78, 0.67, 1.0), smoothstep(0.0, 0.7, vT));
+          if (uDark) {
+            mantle = mix(vec3(0.18, 0.31, 0.96), vec3(0.53, 0.32, 0.89), smoothstep(0.0, 0.38, vT));
+            float heat = (1.0 - smoothstep(0.0, 0.42, vT)) * body;
+            core = mix(vec3(0.36, 0.47, 1.0), vec3(0.90, 0.95, 1.0), heat);
+          }
           vec3 colour = mix(core, mantle, vShell);
-          colour = mix(colour, vec3(0.92, 0.97, 1.0), clamp(diamond * (1.65 - vShell), 0.0, 1.0));
+          colour = mix(colour, vec3(0.92, 0.97, 1.0), clamp(diamond * (uDark ? 2.2 : 1.65 - vShell), 0.0, 1.0));
           float alpha = mix(0.62, 0.24, vShell) * body * fade * (0.8 + 0.35 * ripple);
-          alpha += diamond * 0.72 * (1.0 - 0.6 * vShell) * body;
+          if (uDark) alpha *= mix(1.12, 0.58, vShell);
+          alpha += diamond * (uDark ? 1.05 : 0.72) * (1.0 - 0.6 * vShell) * body;
           alpha *= mix(1.0, 0.5, uVacuum) * flicker * smoothstep(0.02, 0.35, uPower);
           gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.92));
         }`,

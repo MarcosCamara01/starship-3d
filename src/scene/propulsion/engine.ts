@@ -108,7 +108,7 @@ export function buildEngine(kind: Bell, m: Materials, layout: EngineLayout, stee
   const gas = new HotGas(gasVolumes(kind), { from: -1.85, to: kind === "vacuum" ? -2.9 : -2.6 });
   engine.add(gas.group);
   const vacuum = kind === "vacuum";
-  const plume = new Plume({
+  const plume = new Plume(m.darkStudio, {
     exitRadius: (vacuum ? RVAC.exitRadius : RAPTOR.exitRadius) - 0.03,
     length: vacuum ? 4.4 : 3.4,
     exitY: vacuum ? -RVAC.length : RAPTOR.y.exit,

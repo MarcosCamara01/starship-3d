@@ -634,13 +634,13 @@ export function createShip(m: Materials): Ship {
   const seaBank = new EngineBank(
     m.alloys.parts(raptorExterior("seaLevel", "low", m)),
     seats({ ...seaLevel, y: gimbalY, gimbals: true, group: "all" }),
-    new Plume({ exitRadius: RAPTOR.exitRadius, length: seaLength, exitY: RAPTOR.y.exit, count: 3 }),
+    new Plume(m.darkStudio, { exitRadius: RAPTOR.exitRadius, length: seaLength, exitY: RAPTOR.y.exit, count: 3 }),
     RAPTOR.y.exit,
   );
   const vacuumBank = new EngineBank(
     m.alloys.parts(raptorExterior("vacuum", "low", m)),
     seats({ ...vacuum, y: gimbalY, gimbals: false, group: "all" }),
-    new Plume({ exitRadius: RVAC.exitRadius, length: vacuumLength, exitY: -RVAC.length, vacuum: true, count: 3 }),
+    new Plume(m.darkStudio, { exitRadius: RVAC.exitRadius, length: vacuumLength, exitY: -RVAC.length, vacuum: true, count: 3 }),
     -RVAC.length,
   );
   const engineNotes = new Group();

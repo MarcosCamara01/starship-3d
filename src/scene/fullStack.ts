@@ -34,7 +34,7 @@ export function createFullStack(m: Materials): FullStack {
     return found;
   };
   const ring = find("hotStage").group;
-  const vents = new Plume({ exitRadius: 0.26, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
+  const vents = new Plume(m.darkStudio, { exitRadius: 0.26, exitY: 0, length: 5.2, vacuum: true, count: TRUSS_BAYS });
   const outward = new Matrix4().makeRotationX(-Math.PI / 2 + 0.08);
   for (let i = 0; i < TRUSS_BAYS; i++) {
     const phi = (i * TAU) / TRUSS_BAYS;
