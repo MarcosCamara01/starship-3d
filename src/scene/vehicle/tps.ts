@@ -10,8 +10,12 @@ const TPS_HALF = degrees(91.5);
 const FACE = 0.043;
 const BACK = 0.005;
 const ROW = TILE_PITCH * (Math.sqrt(3) / 2);
-/** Expansion joint between tile courses. */
+/** Joint between tile courses: flush dark groove flanked by a shallow tile chamfer. */
 const JOINT = 0.012;
+const BEVEL = 0.006;
+const DEPTH = 0.003;
+const BEVEL_COS = Math.cos(degrees(28));
+const BEVEL_SIN = Math.sin(degrees(28));
 
 interface Station {
   s: number;
@@ -38,7 +42,19 @@ function interpolate(stations: readonly Station[], s: number): Station {
   if (!a || !b) throw new Error("Tile course lies outside the hull contour");
   const t = Math.min(1, Math.max(0, (s - a.s) / (b.s - a.s || 1)));
   const mix = (p: number, q: number) => p + (q - p) * t;
-  return { s, r: mix(a.r, b.r), y: mix(a.y, b.y), n: [mix(a.n[0], b.n[0]), mix(a.n[1], b.n[1])] };
+  const nr = mix(a.n[0], b.n[0]);
+  const ny = mix(a.n[1], b.n[1]);
+  const l = Math.hypot(nr, ny) || 1;
+  return { s, r: mix(a.r, b.r), y: mix(a.y, b.y), n: [nr / l, ny / l] };
+}
+
+function inset(p: Station, depth: number): P2 {
+  return [Math.max(0, p.r - p.n[0] * depth), p.y - p.n[1] * depth];
+}
+
+function bevelNormal([nr, ny]: P2, sign: 1 | -1): P2 {
+  // Contour tangent pointing upward is [-ny, nr]. Tilt the normal toward the seam.
+  return [nr * BEVEL_COS - ny * BEVEL_SIN * sign, ny * BEVEL_COS + nr * BEVEL_SIN * sign];
 }
 
 /** The part of a contour above height `y`. */
@@ -81,33 +97,101 @@ export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, 
     let row = Math.ceil(bottomV / ROW);
     while (from < total) {
       const { r: here, y: foot } = interpolate(stations, from);
-      const rows = here > 2.8 ? 4 : here > 1.5 ? 3 : here > 0.6 ? 2 : 1;
-      let to = from + rows * ROW - trim;
-      if (to > total - ROW * 0.6) to = total;
-      const count = Math.max(3, rows * 2);
-      const a = from === 0 ? 0 : from + JOINT / 2;
-      const b = to === total ? total : to - JOINT / 2;
-      const course = Array.from({ length: count + 1 }, (_, i) => interpolate(stations, a + ((b - a) * i) / count));
-      const v = row * ROW - trim - from;
+      const first = from === 0;
+      const endArc = (n: number) => (first ? (row + n - 1) * ROW + trim - bottomV : from + n * ROW - trim);
+      const limit = first ? 0.12 : 0.16;
+      let rows = here > 1.25 ? 4 : 2;
+      if (here > 1.25) {
+        while (endArc(rows + 1) < total - ROW * 1.1 && 1 - interpolate(stations, endArc(rows + 1)).r / here <= limit) {
+          rows++;
+        }
+      }
+      let to = here < 0.5 ? total : endArc(rows);
+      if (to > total - ROW * 0.7) to = total;
+
+      const trimBottom = !first;
+      const trimTop = to < total;
+      const a = trimBottom ? from + JOINT / 2 : 0;
+      const b = trimTop ? to - JOINT / 2 : total;
       const left = foot < lowest;
-      if (left) steel = startingAt(whole, interpolate(stations, to).y);
-      if (!left) g.add(
-        mesh(
-          patch(course.map((p): P2 => [p.r, p.y]), {
-            start,
-            sweep,
-            steps,
-            normals: course.map((p) => p.n),
-            v: course.map((p) => v + p.s),
-            uRadius: (here + interpolate(stations, to).r) / 2,
-          }),
-          m.hullTps,
-        ),
-      );
+      if (left) {
+        steel = startingAt(whole, interpolate(stations, Math.min(total, to + JOINT / 2)).y);
+      } else {
+        const aFlat = trimBottom ? a + BEVEL : a;
+        const bFlat = trimTop ? b - BEVEL : b;
+        const count = Math.max(3, rows * 2);
+        const course = Array.from({ length: count + 1 }, (_, i) =>
+          interpolate(stations, aFlat + ((bFlat - aFlat) * i) / count),
+        );
+        const v = first ? bottomV : row * ROW - trim - from;
+        const uRadius = first ? here : to === total ? here * 0.65 : (here + interpolate(stations, to).r) / 2;
+
+        if (trimBottom) {
+          const p0 = interpolate(stations, a);
+          const p1 = course[0]!;
+          g.add(
+            mesh(
+              patch([inset(p0, DEPTH), [p1.r, p1.y]], {
+                start,
+                sweep,
+                steps,
+                normals: [bevelNormal(p0.n, -1), bevelNormal(p1.n, -1)],
+                v: [v + a, v + aFlat],
+                uRadius,
+              }),
+              m.hullTps,
+            ),
+          );
+        }
+
+        g.add(
+          mesh(
+            patch(course.map((p): P2 => [p.r, p.y]), {
+              start,
+              sweep,
+              steps,
+              normals: course.map((p) => p.n),
+              v: course.map((p) => v + p.s),
+              uRadius,
+            }),
+            m.hullTps,
+          ),
+        );
+
+        if (trimTop) {
+          const p0 = course.at(-1)!;
+          const p1 = interpolate(stations, b);
+          const j1 = interpolate(stations, to + JOINT / 2);
+          g.add(
+            mesh(
+              patch([[p0.r, p0.y], inset(p1, DEPTH)], {
+                start,
+                sweep,
+                steps,
+                normals: [bevelNormal(p0.n, 1), bevelNormal(p1.n, 1)],
+                v: [v + bFlat, v + b],
+                uRadius,
+              }),
+              m.hullTps,
+            ),
+            // Flush dark joint between courses: UV (0, ROW) lands on the matte #020202 tile gap channel.
+            mesh(
+              patch([inset(p1, DEPTH), inset(j1, DEPTH)], {
+                start,
+                sweep,
+                steps,
+                normals: [p1.n, j1.n],
+                v: [ROW, ROW],
+                uRadius: 0,
+              }),
+              m.hullTps,
+            ),
+          );
+        }
+      }
       from = to;
       row += rows;
     }
-    g.add(mesh(patch(offsetContour(steel, FACE - 0.012), { start, sweep, steps }), m.hullTps));
   }
   const face = offsetContour(steel, FACE);
   const back = offsetContour(steel, BACK);
@@ -120,7 +204,7 @@ export function tiledShell(m: Materials, whole: readonly P2[], bottomV: number, 
     mesh(revolve(profile, { start: start - strip, sweep: strip, segments: 1440 }), m.hullTps),
     mesh(revolve(profile, { start: start + sweep, sweep: strip, segments: 1440 }), m.hullTps),
   );
-  const [b0, f0, b1, f1] = [back[0], face[0], back.at(-1), face.at(-1)];
+  const [b0, f0, b1, f1] = [back[0], steel !== whole ? offsetContour(steel, FACE - DEPTH)[0] : face[0], back.at(-1), face.at(-1)];
   if (b0 && f0) g.add(mesh(patch([b0, f0], { start, sweep, steps }), m.hullTps));
   if (b1 && f1) g.add(mesh(patch([f1, b1], { start, sweep, steps }), m.hullTps));
   return g;
