@@ -49,14 +49,10 @@ export function studioEnvironment(renderer: WebGLRenderer, theme: Theme): WebGLR
       [0.68, "#494845"],
       [1, "#77756e"],
     ]);
-    panel(2.6, 18, 8, "#fffaf3", 112 * deg, 2);
-    panel(1.5, 17, 7, "#ffffff", 202 * deg, 1);
-    panel(3.2, 16, 5, "#fffdf9", 305 * deg, 2);
-    panel(1.3, 18, 5, "#ffffff", 16 * deg, 1);
-    panel(3.8, 18, 0.008, "#ffffff", 64 * deg, 0);
-    panel(3.0, 18, 0.012, "#ffffff", 151 * deg, 0);
-    panel(3.3, 18, 0.008, "#ffffff", 254 * deg, 0);
-    panel(2.4, 18, 0.012, "#ffffff", 342 * deg, 0);
+    panel(4.2, 16, 4.1, "#fffaf3", 112 * deg, 3);
+    panel(0.85, 15, 4.5, "#ffffff", 275 * deg, 1);
+    panel(3.2, 14, 0.008, "#ffffff", 48 * deg, 0);
+    panel(3, 16, 0.008, "#ffffff", 204 * deg, 0);
   } else {
     dome.material.map = gradient([
       [0, "#ffffff"],
@@ -74,7 +70,7 @@ export function studioEnvironment(renderer: WebGLRenderer, theme: Theme): WebGLR
     panel(2.8, 16, 0.045, "#ffffff", 250 * deg, 0);
     panel(2.4, 16, 0.06, "#ffffff", 335 * deg, 0);
   }
-  const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(4) }));
+  const top = new Mesh(new PlaneGeometry(9, 9), new MeshBasicMaterial({ color: new Color("#ffffff").multiplyScalar(theme === "dark" ? 1.8 : 4) }));
   top.position.y = 10;
   top.rotation.x = Math.PI / 2;
   room.add(top);
@@ -159,8 +155,8 @@ export class StudioFloor {
 
   setTheme(theme: Theme): void {
     const dark = theme === "dark";
-    this.key.intensity = dark ? 2.45 : 2.1;
-    this.fill.intensity = dark ? 0.55 : 0.35;
+    this.key.intensity = dark ? 1.85 : 2.1;
+    this.fill.intensity = dark ? 0.4 : 0.35;
     this.shadowPlane.material.color.set(dark ? "#000000" : "#2a231c");
     this.blob.material.color.set(dark ? "#000000" : "#ffffff");
     this.shadowOpacity = dark ? 0.42 : 0.2;
