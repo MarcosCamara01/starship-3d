@@ -1,6 +1,7 @@
 import {
   BackSide,
   BoxGeometry,
+  DoubleSide,
   FramebufferTexture,
   Group,
   LinearFilter,
@@ -16,8 +17,9 @@ import {
 
 /** Width of the hall against the model. The camera frames a model from 2.7 times its size, short of the near walls. */
 const ROOM = 3.4;
-/** Height of the walls against their width. */
+/** Height of the walls against their width, and how far they go on below the floor for a camera that sinks under it. */
 const WALL = 0.8;
+const PIT = 0.3;
 /** The vehicle and its sections all stand in the hall that suits the whole stack, in metres. */
 const VEHICLE = 127;
 /** Panels along one wall, 15 m each around the vehicle. */
@@ -50,6 +52,10 @@ const SHARED = /* glsl */ `
   // How far behind the model, seen from the camera. The hall is dark on this side of it, so its edges never show.
   float behind(vec3 q) {
     return dot(q.xz, normalize(uFoot.xz - cameraPosition.xz));
+  }
+  // 1 once the camera is at floor level or under it. The last metres blend the floor into the walls below it.
+  float sunk() {
+    return 1.0 - smoothstep(0.0, 0.01, (cameraPosition.y - uFoot.y) / uSide);
   }
   // Eight bits are too few for a gradient this dark, so break its steps up.
   float grain() {
@@ -104,11 +110,19 @@ export class Hall {
           float away = length(vPlace.xz - uFoot.xz) / uReach;
           float pool = exp(-away * away * 7.0) * (1.0 - smoothstep(0.8, 1.0, away));
           float r = length(q.xz);
+          float inside = step(max(abs(q.x), abs(q.z)), 0.5);
           float slabs = max(joint(q.x * ${PANELS}.0, 0.007), joint(q.z * ${PANELS}.0, 0.007));
+          if (!gl_FrontFacing) {
+            // From below the floor is glass, so the engines stay in view, and its joints pass behind the model.
+            float model = texture2D(uPicture, gl_FragCoord.xy * uTexel).a;
+            float line = 0.11 * slabs * (1.0 - model) * smoothstep(0.05, 0.2, r) * (1.0 - smoothstep(0.3, 0.6, r)) * inside * uWalls * uAmount;
+            gl_FragColor = vec4(TINT * line, line);
+            return;
+          }
           float hall = (0.085 + 0.08 * exp(-r * r * 14.0) + 0.08 * pool) * (1.0 - 0.2 * slabs);
           float cover = mix(1.0 - smoothstep(0.12, 0.42, r), 1.0 - smoothstep(0.52, 0.7, r), smoothstep(0.0, 0.3, behind(q)));
           float level = mix(0.202, hall, uWalls);
-          float alpha = max(pool * 0.95, cover * uWalls);
+          float alpha = max(pool * 0.95, cover * inside * uWalls);
 
           // Follow the mirrored ray to the upright plane through the axis of the model, which is where the model stands.
           vec3 ray = normalize(vPlace - cameraPosition);
@@ -131,14 +145,16 @@ export class Hall {
                 total += weight;
               }
             }
-            mirrored *= (0.05 + 0.85 * grazing) * exp(-4.2 * rise / uHeight) / total;
+            mirrored *= (0.05 + 0.85 * grazing) * exp(-4.2 * rise / uHeight) * (1.0 - smoothstep(0.6, 0.95, r)) / total;
           }
           vec3 colour = TINT * level * alpha + mirrored;
           alpha = max(alpha, max(mirrored.r, max(mirrored.g, mirrored.b)));
-          gl_FragColor = vec4(colour + grain(), alpha + grain()) * uAmount;
-        }`),
+          gl_FragColor = vec4(colour + grain(), alpha + grain()) * uAmount * (1.0 - sunk() * uWalls);
+        }`,
+        { side: DoubleSide, forceSinglePass: true },
+      ),
     );
-    const box = new BoxGeometry(1, WALL, 1).translate(0, WALL / 2, 0);
+    const box = new BoxGeometry(1, WALL + PIT, 1).translate(0, (WALL - PIT) / 2, 0);
     // A box lists its sides as right, left, top, bottom, front and back, six indices each. The hall has no lid.
     const sides = Array.from(box.index?.array ?? []);
     box.setIndex([...sides.slice(0, 12), ...sides.slice(24)]);
@@ -149,6 +165,7 @@ export class Hall {
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() {
           vec3 q = (vPlace - uFoot) / uSide;
+          vec3 eye = (cameraPosition - uFoot) / uSide;
           float along = abs(vFacing.x) > 0.5 ? q.z : q.x;
           vec2 panel = vec2(along, q.y * 0.5) * ${PANELS}.0;
           float light = 0.045 + 0.185 * exp(-pow((q.y - 0.19) / 0.19, 2.0));
@@ -157,10 +174,10 @@ export class Hall {
           light *= 0.95 + 0.1 * hash(floor(panel + 0.5));
           light *= 1.0 - 0.2 * max(joint(panel.x, 0.006), joint(panel.y, 0.004));
           light *= 1.0 - 0.24 * joint(along * ${PANELS / 4}.0, 0.03);
+          light = mix(light, 0.085, smoothstep(0.0, -0.06, q.y));
           float cover = smoothstep(0.08, 0.36, behind(q)) * (1.0 - smoothstep(0.34, ${WALL - 0.04}, q.y));
-          // From far off the hall would be a box, and from below the floor it would have no floor.
-          vec3 eye = (cameraPosition - uFoot) / uSide;
-          cover *= (1.0 - smoothstep(0.95, 1.5, length(eye))) * smoothstep(-0.04, 0.0, eye.y) * uWalls;
+          // From far off the hall would be a box.
+          cover *= (1.0 - smoothstep(0.95, 1.5, length(eye))) * uWalls * (q.y < 0.0 ? sunk() : 1.0);
           gl_FragColor = vec4(TINT * light * cover + grain(), cover + grain());
         }`,
         { side: BackSide },
@@ -203,10 +220,11 @@ export class Hall {
     uSide.value = side;
     uReach.value = model * 0.475;
     uHeight.value = max.y - min.y;
-    for (const mesh of [this.floor, this.walls]) {
-      mesh.position.copy(uFoot.value);
-      mesh.scale.setScalar(side);
-    }
+    this.walls.position.copy(uFoot.value);
+    this.walls.scale.setScalar(side);
+    // The floor runs on past the camera, which a low view of the reflection reaches.
+    this.floor.position.copy(uFoot.value);
+    this.floor.scale.setScalar(side * 2);
   }
 
   /** The walls light up again after the hall changes size. Returns whether there is anything new to draw. */
